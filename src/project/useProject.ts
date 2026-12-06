@@ -53,6 +53,7 @@ import { buildExtraSection, type ExtraSection } from "../export/extras";
 import { DEFAULT_CHARACTER_PRESET, formatPresetText, loadPresets, type DocPreset } from "./presets";
 import { samePosition } from "./viewPositions";
 import { loadSettings } from "../settings/settings";
+import { expiredTrash, makeTrashItem, restoreTrashItem, trashDocs, type TrashItem } from "./trash";
 import { createDefaultStructureBoard, serializeStructureBoard } from "../structure/structureModel";
 import { compactSettings, sceneStartOf, type ScriptSettings } from "./scriptSettings";
 import { applyCoverToggles } from "../titlepage/titlePage";
@@ -737,13 +738,13 @@ export function useProject(
   const [treeUndo, setTreeUndo] = useState<{ label: string; key: number } | null>(null);
 
   const updateTree = useCallback(
-    (tree: ProjectNode[], extra: Partial<Session> = {}, label?: string) => {
+    (tree: ProjectNode[], extra: Partial<Session> = {}, label?: string, manifestExtra: Partial<ProjectManifest> = {}) => {
       const current = sessionRef.current;
       if (label) {
         undoRef.current = { session: current, activeDocId: activeRef.current };
         setTreeUndo({ label, key: Date.now() });
       }
-      sessionRef.current = { ...current, ...extra, manifest: { ...current.manifest, tree }, treeChanged: true };
+      sessionRef.current = { ...current, ...extra, manifest: { ...current.manifest, ...manifestExtra, tree }, treeChanged: true };
       refresh();
     },
     [refresh],
@@ -1148,18 +1149,8 @@ export function useProject(
         }
         const main = first.manifest.mainScript;
         const revs = revisionsOfScript(first.manifest.revisions, id, main);
-        const extra = revs.length > 0 ? `\n수정고 ${revs.length}개와 메모도 함께 지워집니다.` : "\n이 스크립트의 메모도 함께 지워집니다.";
-        if (!(await ask(`"${node.name}" 스크립트를 지울까요?${extra}\n저장하면 파일이 휴지통으로 옮겨집니다.`, "지우기"))) return;
-        // 수정고 폴더는 바로 휴지통으로 옮긴다.
-        for (const rev of revs) memoryRevisions.current.delete(rev.id);
-        if (isTauri() && first.path) {
-          try {
-            for (const rev of revs) await tauriFs.trash(joinPath(first.path, rev.dir));
-          } catch (error) {
-            await showError("수정고를 지우지 못했습니다.", error);
-            return;
-          }
-        }
+        const extra = revs.length > 0 ? `\n수정고 ${revs.length}개와 메모도 함께 휴지통으로 갑니다.` : "\n이 스크립트의 메모도 함께 휴지통으로 갑니다.";
+        if (!(await ask(`"${node.name}" 스크립트를 버릴까요?${extra}\n휴지통에서 되살릴 수 있습니다.`, "버리기"))) return;
         // 지우는 스크립트가 열려 있으면 이웃 스크립트로 먼저 옮겨 간다.
         if (sessionRef.current.manifest.mainScript === id) {
           const index = all.findIndex((d) => d.id === id);
@@ -1174,41 +1165,141 @@ export function useProject(
         const revisions = (current.manifest.revisions ?? []).filter((r) => r.script !== id);
         const scriptSettings = { ...current.manifest.scriptSettings };
         delete scriptSettings[id];
-        clearTreeUndo();
-        updateTree(clearScope(result.tree, id), {
-          texts,
-          deleted: [...current.deleted, ...result.removed.filter((d) => savedIds.has(d.id))],
+        const viewPositions = { ...current.manifest.viewPositions };
+        delete viewPositions[id];
+        // 메모·수정고·설정도 함께 휴지통에 담아 두었다가, 되살리면 그대로 돌려놓는다. (수정고 폴더는 비울 때 지운다)
+        const item = makeTrashItem(current.manifest.tree, node, current.texts, new Date(), {
+          notes: (current.manifest.notes ?? []).filter((n) => n.script === id),
+          revisions: (current.manifest.revisions ?? []).filter((r) => r.script === id),
+          scriptSettings: current.manifest.scriptSettings?.[id],
+          viewPosition: current.manifest.viewPositions?.[id],
         });
-        const now = sessionRef.current;
-        sessionRef.current = {
-          ...now,
-          manifest: {
-            ...now.manifest,
+        clearTreeUndo();
+        updateTree(
+          clearScope(result.tree, id),
+          { texts, deleted: [...current.deleted, ...result.removed.filter((d) => savedIds.has(d.id))] },
+          undefined,
+          {
             notes: notes.length > 0 ? notes : undefined,
             revisions: revisions.length > 0 ? revisions : undefined,
             scriptSettings: Object.keys(scriptSettings).length > 0 ? scriptSettings : undefined,
+            viewPositions: Object.keys(viewPositions).length > 0 ? viewPositions : undefined,
+            trash: [...(current.manifest.trash ?? []), item],
           },
-        };
-        refresh();
+        );
         return;
       }
 
+      // 문서·폴더는 묻지 않고 휴지통으로 옮긴다. (되돌리기 알림이나 휴지통에서 되살릴 수 있다)
       const current = first;
-      const what = node.type === "folder" ? `"${node.name}" 폴더와 안의 문서 ${docs.length}개` : `"${node.name}"`;
-      if (!(await ask(`${what}를 지울까요?\n저장하면 파일이 휴지통으로 옮겨집니다.`, "지우기"))) return;
       const result = removeNode(current.manifest.tree, id);
       const savedIds = new Set(current.savedManifest ? walkDocs(current.savedManifest.tree).map((d) => d.id) : []);
       const texts = new Map(current.texts);
       for (const doc of result.removed) texts.delete(doc.id);
+      const item = makeTrashItem(current.manifest.tree, node, current.texts, new Date());
       updateTree(
         result.tree,
         { texts, deleted: [...current.deleted, ...result.removed.filter((d) => savedIds.has(d.id))] },
-        `"${node.name}"을(를) 지웠습니다`,
+        `"${node.name}"을(를) 버렸습니다`,
+        { trash: [...(current.manifest.trash ?? []), item] },
       );
       if (result.removed.some((d) => d.id === activeRef.current)) setActiveDocId(current.manifest.mainScript);
     },
     [clearTreeUndo, refresh, switchScript, updateTree],
   );
+
+  /** 휴지통 항목을 원래 자리에 되살린다. (id는 지운 문서·폴더·스크립트의 id) */
+  const restoreFromTrash = useCallback(
+    (id: string) => {
+      const current = sessionRef.current;
+      const trash = current.manifest.trash ?? [];
+      const item = trash.find((t) => t.node.id === id);
+      if (!item) return;
+      // 아직 저장하기 전에 지운 문서는 파일이 그대로 있으므로, 원래 파일을 다시 쓰고 "저장할 때 지울 목록"에서 뺀다.
+      const pending = new Map(current.deleted.map((d) => [d.id, d]));
+      const withFiles = (n: ProjectNode): ProjectNode =>
+        n.type === "folder"
+          ? { ...n, children: n.children.map(withFiles) }
+          : n.type === "divider"
+            ? n
+            : { ...n, file: pending.get(n.id)?.file ?? "" };
+      const { tree, node } = restoreTrashItem(current.manifest.tree, { ...item, node: withFiles(item.node) });
+      const docs = trashDocs(item);
+      const texts = new Map(current.texts);
+      for (const doc of docs) texts.set(doc.id, item.texts[doc.id] ?? "");
+      const docIds = new Set(docs.map((d) => d.id));
+      const manifest = current.manifest;
+      updateTree(
+        tree,
+        { texts, deleted: current.deleted.filter((d) => !docIds.has(d.id)) },
+        undefined,
+        {
+          trash: trash.length > 1 ? trash.filter((t) => t !== item) : undefined,
+          ...(item.notes ? { notes: [...(manifest.notes ?? []), ...item.notes] } : {}),
+          ...(item.revisions ? { revisions: [...(manifest.revisions ?? []), ...item.revisions] } : {}),
+          ...(item.scriptSettings ? { scriptSettings: { ...manifest.scriptSettings, [id]: item.scriptSettings } } : {}),
+          ...(item.viewPosition ? { viewPositions: { ...manifest.viewPositions, [id]: item.viewPosition } } : {}),
+        },
+      );
+      if (node.type !== "folder" && node.type !== "divider" && node.type !== "script") setActiveDocId(node.id);
+    },
+    [updateTree],
+  );
+
+  /** 휴지통 항목을 영구히 지운다. 스크립트와 함께 담아 둔 수정고 폴더는 이때 맥 휴지통으로 보낸다. */
+  const purgeTrash = useCallback(
+    async (items: TrashItem[]) => {
+      if (items.length === 0) return;
+      const current = sessionRef.current;
+      const gone = new Set(items);
+      const keep = (current.manifest.trash ?? []).filter((t) => !gone.has(t));
+      const revs = items.flatMap((t) => t.revisions ?? []);
+      for (const rev of revs) memoryRevisions.current.delete(rev.id);
+      sessionRef.current = {
+        ...current,
+        manifest: { ...current.manifest, trash: keep.length > 0 ? keep : undefined },
+        treeChanged: true,
+      };
+      refresh();
+      if (isTauri() && current.path) {
+        for (const rev of revs) {
+          try {
+            const dir = joinPath(current.path, rev.dir);
+            if ((await tauriFs.kind(dir)) !== "none") await tauriFs.trash(dir);
+          } catch {
+            // 수정고 폴더를 못 지워도 휴지통 목록은 비운다. (다음 백업 정리 때 남은 폴더는 그대로 둔다)
+          }
+        }
+      }
+    },
+    [refresh],
+  );
+
+  /** 휴지통 비우기 (하나 또는 모두). 되살릴 수 없으므로 먼저 묻는다. */
+  const emptyTrash = useCallback(
+    async (id?: string) => {
+      const trash = sessionRef.current.manifest.trash ?? [];
+      const items = id ? trash.filter((t) => t.node.id === id) : trash;
+      if (items.length === 0) return;
+      const what = id ? `"${items[0].node.name}"을(를) 영구히 지울까요?` : `휴지통의 ${items.length}개 항목을 모두 영구히 지울까요?`;
+      if (!(await ask(`${what}\n지우면 DropKick에서 되살릴 수 없습니다.`, id ? "영구 삭제" : "휴지통 비우기"))) return;
+      await purgeTrash(items);
+    },
+    [purgeTrash],
+  );
+
+  // 휴지통 자동 비우기: 설정에서 정한 날(7일·30일)이 지난 항목은 프로젝트를 열 때와 한 시간마다 지운다.
+  const trashNow = session.manifest.trash;
+  useEffect(() => {
+    const run = () => {
+      const days = loadSettings().trashAutoEmptyDays;
+      const { expired } = expiredTrash(sessionRef.current.manifest.trash ?? [], days, new Date());
+      if (expired.length > 0) void purgeTrash(expired);
+    };
+    run();
+    const timer = window.setInterval(run, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [session.path, trashNow, purgeTrash]);
 
   /** 문서나 폴더를 볼 스크립트를 정한다. scriptId가 없으면 모든 스크립트에서 보이는 공통 항목이 된다. */
   const setScope = useCallback(
@@ -1866,6 +1957,9 @@ export function useProject(
     addFolder,
     rename,
     remove,
+    trash: session.manifest.trash ?? [],
+    restoreFromTrash,
+    emptyTrash,
     move,
     setIcon,
     resetToInitialState,

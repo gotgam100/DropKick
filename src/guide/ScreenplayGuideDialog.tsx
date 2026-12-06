@@ -11,10 +11,6 @@ import {
 } from "../editor/styles";
 import { fromFountain } from "../fountain/fountain";
 import { GuideStructurePage } from "./GuideStructurePage";
-import {
-  copyScriptPayloadToClipboard,
-  type ScriptClipboardPayload,
-} from "../editor/clipboard";
 
 export const GUIDE_SEEN_KEY = "dropkick.guide.seen.v1";
 
@@ -59,7 +55,6 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
   const [dontShowAgain, setDontShowAgain] = useState(() => {
     return localStorage.getItem(GUIDE_SEEN_KEY) === "true";
   });
-  const [copied, setCopied] = useState(false);
   // 가이드는 두 쪽: 1쪽 요소 7가지, 2쪽 이야기 구조(막·시퀀스·씬 요약)
   const [page, setPage] = useState<0 | 1>(0);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -88,10 +83,6 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
     const offset = line.getBoundingClientRect().top - col.getBoundingClientRect().top + col.scrollTop;
     col.scrollTo({ top: Math.max(0, offset - col.clientHeight / 3), behavior: "smooth" });
   };
-
-  const sampleScriptLines = useMemo(() => {
-    return fromFountain(SAMPLE_KOREAN_SCRIPT_FOUNTAIN).lines;
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -151,24 +142,6 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
     onClose();
   };
 
-  const handleCopyScript = async () => {
-    try {
-      const text = sampleScriptLines.map((l) => l.text).join("\n");
-      const styles = sampleScriptLines.map((l) => l.style);
-      const payload: ScriptClipboardPayload = {
-        version: 1,
-        text,
-        styles,
-        isFullLine: true,
-      };
-      await copyScriptPayloadToClipboard(payload);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // 복사 권한 등 예외 처리
-    }
-  };
-
   const handleLoadSample = () => {
     if (onLoadSampleProject) {
       if (dontShowAgain) localStorage.setItem(GUIDE_SEEN_KEY, "true");
@@ -199,14 +172,6 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
               className="guide-header-actions"
               onPointerDown={(e) => e.stopPropagation()}
             >
-              <button
-                type="button"
-                className="style-button"
-                onClick={handleCopyScript}
-                title="예시 스크립트 복사 (붙여넣기 시 7가지 요소 유지)"
-              >
-                {copied ? "✓ 복사 완료!" : "📋 예시 스크립트 복사"}
-              </button>
               {onLoadSampleProject && (
                 <button
                   type="button"
@@ -232,6 +197,11 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
 
         <div className="guide-body">
           {page === 1 && <GuideStructurePage />}
+          {page === 0 && (
+            <p className="guide-structure-lead guide-elements-lead">
+              시나리오 작성 시 필요한 기본 요소들을 소개합니다. 단축키와 줄바꿈 규칙을 통해 손쉽게 작성해보세요.
+            </p>
+          )}
           {page === 0 && (
           <div className="guide-infographic-board">
             {/* 좌측 설명 카드 열 */}

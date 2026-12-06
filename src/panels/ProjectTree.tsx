@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { createPortal } from "react-dom";
 import { formatEighths, type SceneSummary, type SectionSummary } from "../analysis/analyze";
 import type { ProjectNode, RevisionMeta } from "../project/model";
+import { daysLeft, trashDocs, type TrashItem } from "../project/trash";
 import { canScope, hiddenIdsFor, scriptDocs, visibleTreeFor } from "../project/scripts";
 import { isDefaultPreset, type DocPreset } from "../project/presets";
 import { findParent, type DropPosition } from "../project/tree";
@@ -56,6 +57,16 @@ type Props = {
   openRevisionId: string | null;
   onOpenRevision: (id: string) => void;
   onNewRevision: () => void;
+  /** 휴지통 (사이드바 맨 아래). 지운 문서·폴더·스크립트 */
+  trash?: TrashItem[];
+  /** 자동 비우기까지의 날 (0이면 직접 비울 때까지 보관) */
+  trashAutoEmptyDays?: number;
+  onRestoreTrash?: (id: string) => void;
+  /** 휴지통 항목 내용 보기 (읽기 전용) */
+  onOpenTrash?: (id: string) => void;
+  openTrashId?: string | null;
+  /** id가 없으면 모두 비운다 */
+  onEmptyTrash?: (id?: string) => void;
 };
 
 /** 막·장 단계마다 들여쓰는 폭. 요약은 단계와 상관없이 같은 자리에서 시작해 가로폭이 줄지 않는다. */
@@ -92,6 +103,21 @@ function SnippetLine({ snippet, indent }: { snippet: Snippet; indent: number }) 
 
 // ---------- 트리 ----------
 
+/**
+ * 사이드바의 펼침 상태 기억. 사이드바를 닫거나 집중 모드로 가면 사이드바가 화면에서 사라졌다가 새로 생기므로,
+ * 앱이 켜져 있는 동안은 여기에 남겨 두고 다시 생길 때 그대로 펼친다. (다른 프로젝트의 id는 겹치지 않아 상관없다)
+ */
+const treeMemory = {
+  revisionsOpen: false,
+  trashOpen: false,
+  notesOpen: true,
+  expanded: new Set<string>(),
+  scriptClosed: false,
+  showHidden: false,
+  folded: new Set<string>(),
+  mainScriptId: null as string | null,
+};
+
 export function ProjectTree(props: Props) {
   const {
     title,
@@ -126,15 +152,25 @@ export function ProjectTree(props: Props) {
     openRevisionId,
     onOpenRevision,
     onNewRevision,
+    trash = [],
+    trashAutoEmptyDays = 0,
+    onRestoreTrash,
+    onOpenTrash,
+    openTrashId = null,
+    onEmptyTrash,
   } = props;
-  const [revisionsOpen, setRevisionsOpen] = useState(true);
-  const [notesOpen, setNotesOpen] = useState(true);
+  // 펼침 상태는 사이드바를 닫았다 열거나 집중 모드를 다녀와도 그대로 남게 treeMemory에서 시작한다.
+  const [revisionsOpen, setRevisionsOpen] = useState(treeMemory.revisionsOpen);
+  const [trashOpen, setTrashOpen] = useState(treeMemory.trashOpen);
+  // 휴지통 항목·머리줄 우클릭 메뉴 (id가 없으면 머리줄)
+  const [trashMenu, setTrashMenu] = useState<{ x: number; y: number; id?: string } | null>(null);
+  const [notesOpen, setNotesOpen] = useState(treeMemory.notesOpen);
 
   // 폴더는 처음에 닫혀 있고, 펼친 폴더만 기억한다. 스크립트는 처음에 펼쳐 둔다.
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [scriptClosed, setScriptClosed] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(treeMemory.expanded);
+  const [scriptClosed, setScriptClosed] = useState(treeMemory.scriptClosed);
   // 다른 스크립트 전용 문서를 보이게 할지, 찾을 때 모든 스크립트를 뒤질지
-  const [showHidden, setShowHidden] = useState(false);
+  const [showHidden, setShowHidden] = useState(treeMemory.showHidden);
   const [allScripts, setAllScripts] = useState(false);
   const expand = (id: string) => setExpanded((set) => (set.has(id) ? set : new Set(set).add(id)));
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -171,7 +207,27 @@ export function ProjectTree(props: Props) {
   const sceneMovesRef = useRef<{ scenes: typeof shown.scenes; onMoveScene: typeof onMoveScene }>({ scenes: [], onMoveScene });
   const suppressClickRef = useRef(false);
   // 접어 둔 막·장·씬 요약 (막·장은 이름과 몇 번째인지로, 씬은 씬 번호로 구분한다)
-  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const [folded, setFolded] = useState<Set<string>>(treeMemory.folded);
+  // 바뀔 때마다 기억해 둔다 (사이드바가 사라져도 남도록)
+  useEffect(() => {
+    Object.assign(treeMemory, { revisionsOpen, trashOpen, notesOpen, expanded, scriptClosed, showHidden, folded });
+  }, [revisionsOpen, trashOpen, notesOpen, expanded, scriptClosed, showHidden, folded]);
+
+  useEffect(() => {
+    if (!trashMenu) return;
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".tree-trash-menu")) setTrashMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTrashMenu(null);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [trashMenu]);
   const toggleFold = (key: string) =>
     setFolded((set) => {
       const next = new Set(set);
@@ -225,7 +281,12 @@ export function ProjectTree(props: Props) {
   );
 
   // 스크립트를 바꾸면 씬 목록은 다시 펼친다.
-  useEffect(() => setScriptClosed(false), [mainScriptId]);
+  useEffect(() => {
+    // 사이드바가 다시 생길 때는 그대로 두고, 스크립트가 정말 바뀌었을 때만 펼친다.
+    if (treeMemory.mainScriptId === mainScriptId) return;
+    treeMemory.mainScriptId = mainScriptId;
+    setScriptClosed(false);
+  }, [mainScriptId]);
 
   // 지금 열린 문서가 보이도록, 그 문서가 들어 있는 폴더들을 펼친다.
   useEffect(() => {
@@ -930,7 +991,126 @@ export function ProjectTree(props: Props) {
               ))}
           </div>
         )}
+        {!query && (
+          <div className="tree-revisions tree-trash">
+            <div
+              className="tree-row tree-section"
+              role="treeitem"
+              aria-expanded={trashOpen}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setTrashOpen((v) => !v)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (trash.length > 0) setTrashMenu({ x: e.clientX, y: e.clientY });
+              }}
+            >
+              <span className="tree-toggle">
+                <Chevron open={trashOpen} />
+              </span>
+              <span className="tree-icon icon-trash">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9M6.7 7v4.5M9.3 7v4.5" />
+                </svg>
+              </span>
+              <span className="tree-name">휴지통</span>
+              <span className="tree-meta">{trash.length > 0 ? trash.length : ""}</span>
+              {trash.length > 0 && onEmptyTrash && (
+                <button
+                  type="button"
+                  className="tree-trash-empty"
+                  title="휴지통 비우기"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEmptyTrash();
+                  }}
+                >
+                  비우기
+                </button>
+              )}
+            </div>
+            {trashOpen &&
+              (trash.length === 0 ? (
+                <div className="tree-empty" style={{ paddingLeft: 40 }}>
+                  버린 문서는 여기에 보관됩니다
+                </div>
+              ) : (
+                [...trash].reverse().map((item) => {
+                  const left = daysLeft(item, trashAutoEmptyDays, new Date());
+                  const count = trashDocs(item).length;
+                  const kind = item.node.type === "folder" ? `폴더 · 문서 ${count}개` : item.node.type === "script" ? "스크립트" : "문서";
+                  const when = new Date(item.deletedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
+                  return (
+                    <button
+                      key={item.node.id}
+                      type="button"
+                      className={`tree-row tree-trash-item${item.node.id === openTrashId ? " active" : ""}`}
+                      style={{ paddingLeft: 26 }}
+                      title={`${item.node.name} (${kind})\n${when}에 버림${left !== null ? ` · ${left}일 뒤 자동으로 비워짐` : ""}\n누르면 내용을 봅니다 · 우클릭: 되살리기 · 영구 삭제`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => onOpenTrash?.(item.node.id)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setTrashMenu({ x: e.clientX, y: e.clientY, id: item.node.id });
+                      }}
+                    >
+                      <span className="tree-name">{item.node.name}</span>
+                      <span className="tree-meta">{left !== null ? `${left}일 남음` : when}</span>
+                    </button>
+                  );
+                })
+              ))}
+          </div>
+        )}
       </div>
+
+      {trashMenu &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="tree-menu tree-trash-menu" role="menu" style={{ left: trashMenu.x, top: trashMenu.y }}>
+            {trashMenu.id && onRestoreTrash && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onRestoreTrash(trashMenu.id!);
+                  setTrashMenu(null);
+                }}
+              >
+                되살리기
+              </button>
+            )}
+            {trashMenu.id && onEmptyTrash && (
+              <button
+                type="button"
+                role="menuitem"
+                className="danger"
+                onClick={() => {
+                  onEmptyTrash(trashMenu.id);
+                  setTrashMenu(null);
+                }}
+              >
+                영구 삭제…
+              </button>
+            )}
+            {!trashMenu.id && onEmptyTrash && (
+              <button
+                type="button"
+                role="menuitem"
+                className="danger"
+                onClick={() => {
+                  onEmptyTrash();
+                  setTrashMenu(null);
+                }}
+              >
+                휴지통 비우기…
+              </button>
+            )}
+          </div>,
+          document.body,
+        )}
 
       {outlineMenu &&
         onAddSynopsis &&
@@ -1208,7 +1388,7 @@ export function ProjectTree(props: Props) {
                         onRemove(id);
                       }}
                     >
-                      {menu.node.type === "divider" ? "구분선 지우기" : "지우기…"}
+                      {menu.node.type === "divider" ? "구분선 지우기" : menu.node.type === "script" ? "버리기…" : "버리기"}
                     </button>
                   </>
                 )}

@@ -16,6 +16,7 @@ import type { ScriptLine } from "../editor/lineStyles";
 import { parseNotes, type ScriptNote } from "../editor/notes";
 import { parseScriptSettings, type ScriptSettings } from "./scriptSettings";
 import { parseViewPositions, type ViewPosition } from "./viewPositions";
+import { parseTrash, type TrashItem } from "./trash";
 import { createDefaultStructureBoard, serializeStructureBoard } from "../structure/structureModel";
 
 export const PROJECT_EXTENSION = ".dropkick";
@@ -69,6 +70,8 @@ export type ProjectManifest = {
   scriptSettings?: Record<string, ScriptSettings>;
   /** 스크립트마다 마지막으로 보던 자리(커서와 화면 맨 위). 키는 스크립트 id */
   viewPositions?: Record<string, ViewPosition>;
+  /** 사이드바 휴지통: 지운 문서·폴더·스크립트와 그 내용 (src/project/trash.ts, 오래된 것부터) */
+  trash?: TrashItem[];
 };
 
 export const DOC_TYPE_LABELS: Record<DocType, string> = {
@@ -226,6 +229,7 @@ export function parseManifest(text: string): ProjectManifest {
 
   const scriptSettings = parseScriptSettings(data.scriptSettings, scriptIds);
   const viewPositions = parseViewPositions(data.viewPositions, scriptIds);
+  const trash = parseTrash(data.trash, ids, scriptIds);
 
   return {
     format: MANIFEST_FORMAT,
@@ -238,6 +242,7 @@ export function parseManifest(text: string): ProjectManifest {
     ...(notes.length > 0 ? { notes } : {}),
     ...(Object.keys(scriptSettings).length > 0 ? { scriptSettings } : {}),
     ...(Object.keys(viewPositions).length > 0 ? { viewPositions } : {}),
+    ...(trash.length > 0 ? { trash } : {}),
   };
 }
 

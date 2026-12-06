@@ -8,6 +8,8 @@ type Props = {
 };
 
 const GITHUB_RELEASES_URL = "https://github.com/gotgam100/DropKick";
+/** 앱스토어의 개발자 페이지: iOS 앱과 macOS 앱이 함께 나온다. */
+const OTHER_APPS_URL = "https://apps.apple.com/kr/developer/seunghwa-baek/id1892791489";
 
 export function AboutDialog({ onClose }: Props) {
   // 설치된 앱의 실제 버전을 보여 준다 (버전을 올려도 이 파일은 고치지 않아도 된다)
@@ -24,15 +26,15 @@ export function AboutDialog({ onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const handleOpenGithub = async () => {
+  const openLink = async (url: string) => {
     try {
       if (isTauri()) {
-        await openUrl(GITHUB_RELEASES_URL);
+        await openUrl(url);
       } else {
-        window.open(GITHUB_RELEASES_URL, "_blank", "noopener,noreferrer");
+        window.open(url, "_blank", "noopener,noreferrer");
       }
     } catch {
-      window.open(GITHUB_RELEASES_URL, "_blank", "noopener,noreferrer");
+      window.open(url, "_blank", "noopener,noreferrer");
     }
   };
 
@@ -59,9 +61,12 @@ export function AboutDialog({ onClose }: Props) {
         <button
           type="button"
           className="about-github-btn"
-          onClick={handleOpenGithub}
+          onClick={() => openLink(GITHUB_RELEASES_URL)}
         >
           프로그램 정보
+        </button>
+        <button type="button" className="about-other-apps" onClick={() => openLink(OTHER_APPS_URL)}>
+          개발자의 다른 앱
         </button>
 
         <div className="about-spacer" />

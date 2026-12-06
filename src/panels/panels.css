@@ -675,11 +675,13 @@
   font: inherit;
   font-size: 16px;
   line-height: 1;
-  opacity: 0.55;
+  /* 목록이 복잡해 보이지 않게, 마우스를 올린 줄에만 보인다 */
+  opacity: 0;
   cursor: default;
 }
 
-.tree-row:hover .tree-plus {
+.tree-row:hover .tree-plus,
+.tree-plus:focus-visible {
   opacity: 1;
 }
 
@@ -1088,6 +1090,12 @@
   padding-left: 12px;
   border-left: 1px solid var(--border);
   white-space: nowrap;
+}
+
+/* 늘 보이는 저장 상태는 흐리게, 저장 중·실패만 또렷하게 */
+.status-save-idle,
+.status-save-saved {
+  opacity: 0.7;
 }
 
 .status-save-error {
@@ -2037,22 +2045,64 @@ em.minus {
   color: var(--caret);
 }
 
-.structure-reset-btn {
+/* 3막 구조 "⋯" 메뉴: 초기화는 이 안에 둔다 */
+.structure-more {
+  position: relative;
+  display: inline-flex;
+}
+
+.structure-more-btn {
+  width: 26px;
   height: 24px;
-  padding: 0 9px;
-  border: 1px solid var(--border);
+  padding: 0;
+  border: 1px solid transparent;
   border-radius: 5px;
-  background: var(--paper);
+  background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 15px;
+  line-height: 1;
   cursor: default;
 }
 
-.structure-reset-btn:hover {
-  border-color: var(--caret);
-  color: var(--caret);
+.structure-more-btn:hover,
+.structure-more-btn[aria-expanded="true"] {
+  border-color: var(--border);
+  background: var(--button-hover);
+  color: var(--ink);
+}
+
+.structure-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 170px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--paper);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.structure-more-menu button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.structure-more-menu button:hover {
+  background: var(--caret);
+  color: #fff;
 }
 
 .structure-reset-confirm {
@@ -2389,14 +2439,13 @@ em.minus {
   color: var(--caret);
 }
 
+/* 단계 설명: 제목 바로 아래 한 줄 (번호 칸만큼 들여 제목과 맞춘다) */
 .beat-guide {
-  margin: 0;
+  margin: -6px 0 0;
+  padding-left: 2px;
   color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .beat-card-delete {
@@ -2439,12 +2488,11 @@ em.minus {
   flex-direction: column;
 }
 
-/* 카드 내 시놉시스: 3줄 높이로 고정하고 3줄을 넘어가면 슬라이드바(스크롤바)로 내려서 확인 */
+/* 카드 내 시놉시스: 비어 있으면 한 줄, 글에 맞춰 늘어나고 8줄쯤 넘으면 스크롤 */
 .beat-synopsis {
   width: 100%;
-  height: 64px;
-  min-height: 64px;
-  max-height: 64px;
+  min-height: 31px;
+  max-height: 160px;
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -2476,8 +2524,8 @@ em.minus {
   align-content: flex-start;
   align-items: center;
   gap: 6px;
-  min-height: 42px;
-  padding: 6px 8px;
+  min-height: 32px;
+  padding: 4px 8px;
   border: 1px dashed var(--border);
   border-radius: 6px;
   background: var(--chrome);
@@ -2847,6 +2895,24 @@ em.minus {
   color: #ffffff;
 }
 
+/* '프로그램 정보' 아래 작은 글자 링크 */
+.about-other-apps {
+  margin-top: 8px;
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.about-other-apps:hover {
+  color: var(--caret);
+}
+
 .about-copyright {
   margin: 0;
   color: var(--muted);
@@ -3036,9 +3102,9 @@ em.minus {
   gap: 10px;
 }
 
-.settings-backup-control input[type="range"] {
-  flex: 1;
-  accent-color: var(--caret);
+.settings-backup-or {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .settings-backup-number {
@@ -4616,16 +4682,19 @@ body.pane-resizing .pane-body {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   font-size: 13px;
 }
+/* Fountain 참고 문구: 오른쪽 정렬, 위 구분선과 넉넉히 띄움 */
 .guide-sym-tip {
-  margin: 2px 0 0;
+  margin: 18px 0 0;
   font-size: 12.5px;
   color: var(--muted);
+  text-align: right;
 }
 
 /* 가이드 2쪽 표 안의 막·시퀀스·씬 요약 예시 */
 .guide-sym-table td:nth-child(1):only-child,
+/* 표 아래 선과 "씬 목록 · 원고" 예시 사이를 넉넉히 띄운다 */
 .guide-sym-demo-row td {
-  padding: 4px 4px 6px;
+  padding: 22px 4px 6px;
 }
 .guide-outline-demo .guide-quick-cols {
   gap: 12px;
@@ -4634,4 +4703,166 @@ body.pane-resizing .pane-body {
   padding: 10px 8px 0;
   max-height: 300px;
   overflow: hidden;
+}
+
+/* 설정: 읽기 쉽게 폭을 줄이고, 탭 안을 작은 묶음 제목으로 나눈다 */
+.settings-body > .settings-section {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.settings-group-title {
+  margin: 8px 0 -6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.settings-group-title:first-child {
+  margin-top: 0;
+}
+
+/* 요소 단축키 · Enter 다음 요소: 두 줄로 촘촘한 표 */
+.settings-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  margin-top: 4px;
+}
+
+.settings-compact-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.settings-compact-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-compact-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.settings-compact-row .settings-select {
+  min-width: 84px;
+  padding: 2px 6px;
+}
+
+.settings-compact-row .settings-kbd {
+  padding: 1px 8px;
+  font-size: 12.5px;
+}
+
+.settings-compact-row .settings-rule-arrow {
+  font-size: 12px;
+}
+
+.settings-item-action-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+/* 설정 창은 머리줄 아래 선이 이미 있어서, 탭 줄 아래 선은 겹치지 않게 뺀다 */
+.settings-header .settings-tabs {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+/* 사이드바 휴지통 */
+.tree-trash-empty {
+  flex-shrink: 0;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 0;
+  cursor: default;
+}
+
+.tree-row:hover .tree-trash-empty,
+.tree-trash-empty:focus-visible {
+  opacity: 1;
+}
+
+.tree-trash-empty:hover {
+  border-color: var(--caret);
+  color: var(--caret);
+}
+
+.tree-trash-item .tree-name {
+  color: var(--muted);
+}
+
+.tree-trash-item.active .tree-name {
+  color: inherit;
+}
+
+/* 휴지통 항목 보기 (읽기 전용) */
+.trash-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.trash-view-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  font-size: 12px;
+}
+
+.trash-view-name {
+  font-weight: 600;
+}
+
+.trash-view-hint {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.trash-view .text-desk,
+.trash-view-desk {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.trash-text-page {
+  min-height: 0;
+  margin-bottom: 20px;
+}
+
+.trash-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.trash-doc-name {
+  margin: 0 0 14px;
+  font-size: 14px;
 }

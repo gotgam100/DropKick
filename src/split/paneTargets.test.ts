@@ -4,7 +4,7 @@ import {
   clampRatio,
   closePane,
   normalizePanes,
-  openBesideScript,
+  openInFocused,
   parsePanes,
   revealScript,
   scriptPane,
@@ -12,6 +12,7 @@ import {
   setSplit,
   showInPane,
   swapPanes,
+  toggleStatsPane,
   type PaneState,
 } from "./paneTargets";
 
@@ -71,31 +72,57 @@ describe("setSplit / closePane / swapPanes", () => {
   });
 });
 
-describe("openBesideScript", () => {
+describe("openInFocused (사이드바·툴바: 선택된 화면에 연다)", () => {
   const board = { kind: "doc", id: "board" } as const;
+  const script = { kind: "script" } as const;
+  const stats = { kind: "stats" } as const;
 
-  it("나누지 않은 상태: 원고는 그대로 두고 오른쪽에 연다", () => {
-    const s = openBesideScript(INITIAL_PANES, board);
-    expect(s.split).toBe(true);
-    expect(s.panes).toEqual([{ kind: "script" }, board]);
+  it("다른 화면에 이미 있으면 서로 바꾸고 선택은 그대로 둔다", () => {
+    // 화면1(선택) 3막 구조 | 화면2 스크립트 → 스크립트를 누르면 화면1(선택) 스크립트 | 화면2 3막 구조
+    const s = openInFocused({ ...split(board, script), focus: 0 }, script);
+    expect(s.panes).toEqual([script, board]);
+    expect(s.focus).toBe(0);
+  });
+
+  it("선택된 화면에 연다: 화면2(선택)가 원고일 때 3막 구조를 누르면 화면2가 3막 구조", () => {
+    const s = openInFocused({ ...split(stats, script), focus: 1 }, board);
+    expect(s.panes).toEqual([stats, board]);
     expect(s.focus).toBe(1);
   });
 
-  it("원고가 오른쪽에 있으면 왼쪽에 연다", () => {
-    const s = openBesideScript(split({ kind: "stats" }, { kind: "script" }), board);
-    expect(s.panes).toEqual([board, { kind: "script" }]);
+  it("나누지 않았으면 지금 화면을 바꾼다", () => {
+    const s = openInFocused(INITIAL_PANES, board);
+    expect(s.split).toBe(false);
+    expect(s.panes[0]).toEqual(board);
+  });
+});
+
+describe("toggleStatsPane (통계 버튼)", () => {
+  const board = { kind: "doc", id: "board" } as const;
+  const script = { kind: "script" } as const;
+  const stats = { kind: "stats" } as const;
+
+  it("나누지 않았으면 어떤 화면이든 나눠서 화면2에 통계", () => {
+    expect(toggleStatsPane(INITIAL_PANES)).toMatchObject({ split: true, panes: [script, stats], focus: 1 });
+    expect(toggleStatsPane({ ...INITIAL_PANES, panes: [board, script] })).toMatchObject({ split: true, panes: [board, stats] });
   });
 
-  it("이미 열려 있으면 포커스만 옮긴다", () => {
-    const s = openBesideScript(split({ kind: "script" }, board), board);
-    expect(s.panes).toEqual([{ kind: "script" }, board]);
-    expect(s.focus).toBe(1);
+  it("나눴으면 선택된 화면에 통계를 연다 (다른 화면에 있으면 서로 바꿈)", () => {
+    expect(toggleStatsPane({ ...split(board, script), focus: 1 }).panes).toEqual([board, stats]);
+    expect(toggleStatsPane({ ...split(stats, script), focus: 1 })).toMatchObject({ panes: [script, stats], focus: 1 });
   });
 
-  it("원고가 안 보이는 상태: 원고를 화면 1에 되살리고 곁에 연다", () => {
-    const s = openBesideScript({ ...INITIAL_PANES, panes: [{ kind: "doc", id: "memo" }, { kind: "stats" }] }, board);
-    expect(s.split).toBe(true);
-    expect(s.panes).toEqual([{ kind: "script" }, board]);
+  it("선택된 화면이 통계면 그 화면을 닫는다", () => {
+    const s = toggleStatsPane({ ...split(script, stats), focus: 1 });
+    expect(s.split).toBe(false);
+    expect(s.panes[0]).toEqual(script);
+  });
+});
+
+describe("setSplit 기본값", () => {
+  it("3막 구조를 보던 중에 나누면 화면2는 원고", () => {
+    const s = setSplit({ ...INITIAL_PANES, panes: [{ kind: "doc", id: "board" }, { kind: "stats" }] }, true);
+    expect(s.panes).toEqual([{ kind: "doc", id: "board" }, { kind: "script" }]);
   });
 });
 
@@ -144,6 +171,11 @@ describe("normalizePanes", () => {
   it("문제가 없으면 같은 객체를 돌려준다", () => {
     const s = split({ kind: "script" }, { kind: "doc", id: "a" });
     expect(normalizePanes(s, valid)).toBe(s);
+  });
+  it("휴지통 항목은 휴지통에 있을 때만 보이고, 되살리거나 비우면 원고로 돌아간다", () => {
+    const s = split({ kind: "script" }, { kind: "trash", id: "t1" });
+    expect(normalizePanes(s, { ...valid, trashIds: new Set(["t1"]) })).toBe(s);
+    expect(normalizePanes(s, { ...valid, trashIds: new Set() }).panes[1]).toEqual({ kind: "stats" });
   });
 });
 

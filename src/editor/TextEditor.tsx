@@ -4,6 +4,7 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { EditorState, type Extension } from "@codemirror/state";
+import { imeBackspaceGuard } from "./imeGuard";
 import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, redo, undo } from "@codemirror/commands";
 import { openSearchPanel, searchKeymap } from "@codemirror/search";
@@ -65,6 +66,7 @@ export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEdito
   onChangeRef.current = onChange;
 
   const extensions: Extension = [
+    imeBackspaceGuard,
     history(),
     koreanSearchPhrases,
     searchPanelDrag(),

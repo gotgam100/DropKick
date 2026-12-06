@@ -277,7 +277,7 @@ const styleDecorations = ViewPlugin.fromClass(
     eventHandlers: {
       compositionend(_e, view) {
         setTimeout(() => {
-          if (!view.composing) view.dispatch({});
+          if (!view.composing && view.dom.isConnected) view.dispatch({});
         }, 0);
       },
     },

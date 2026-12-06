@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { markTipSeen, nextStylesFor, pendingTip, resetTips, seenTips } from "./writingHints";
 import { LINE_STYLES, OUTLINE_STYLES } from "./styles";
 
-describe("쓰기 도움말", () => {
+describe("요소 도움말", () => {
   const store = new Map<string, string>();
   beforeEach(() => {
     store.clear();

@@ -44,7 +44,7 @@
   --chrome: #f6f5f2;
   --border: #dcd9d2;
   --ink: #1d1d1f;
-  --muted: #8a8780;
+  --muted: #77746d;
   --caret: #d4472b;
   --selection: rgba(212, 71, 43, 0.18);
   --match: rgba(212, 71, 43, 0.12);
@@ -61,7 +61,7 @@
     --chrome: #222224;
     --border: #38383b;
     --ink: #e8e6e1;
-    --muted: #7d7b76;
+    --muted: #95928c;
     --caret: #ff7a5c;
     --selection: rgba(255, 122, 92, 0.25);
     --match: rgba(255, 122, 92, 0.15);
@@ -81,7 +81,7 @@
   --chrome: #222224;
   --border: #38383b;
   --ink: #e8e6e1;
-  --muted: #7d7b76;
+  --muted: #95928c;
   --caret: #ff7a5c;
   --selection: rgba(255, 122, 92, 0.25);
   --match: rgba(255, 122, 92, 0.15);
@@ -675,7 +675,14 @@ body {
   font-weight: 600;
 }
 
-/* 쓰기 도움말: 지금 요소 옆에 ⏎·Tab을 누르면 될 요소 */
+/* 페이지·씬·장소는 한 묶음으로 조금 더 붙여 둔다 */
+.status-counts {
+  display: inline-flex;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+/* 요소 도움말: 지금 요소 옆에 ⏎·Tab을 누르면 될 요소 */
 .status-next {
   display: inline-flex;
   align-items: center;
@@ -694,7 +701,7 @@ body {
   color: var(--ink);
 }
 
-/* 쓰기 도움말: 처음 한 번만 알림. 원고 칸 오른쪽 위에 떠 있고 페이지 배치에는 끼어들지 않는다 */
+/* 요소 도움말: 처음 한 번만 알림. 원고 칸 오른쪽 위에 떠 있고 페이지 배치에는 끼어들지 않는다 */
 .pane-body-script {
   position: relative;
 }

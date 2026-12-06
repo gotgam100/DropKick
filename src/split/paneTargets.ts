@@ -8,6 +8,8 @@ export type PaneTarget =
   | { kind: "script" }
   | { kind: "doc"; id: string }
   | { kind: "revision"; id: string }
+  /** 휴지통에 버린 항목 (읽기 전용으로 내용만 본다) */
+  | { kind: "trash"; id: string }
   | { kind: "stats" };
 
 export type PaneIndex = 0 | 1;
@@ -39,7 +41,7 @@ export function clampRatio(ratio: number): number {
 
 export function sameTarget(a: PaneTarget, b: PaneTarget): boolean {
   if (a.kind !== b.kind) return false;
-  if (a.kind === "doc" || a.kind === "revision") return a.id === (b as { id: string }).id;
+  if (a.kind === "doc" || a.kind === "revision" || a.kind === "trash") return a.id === (b as { id: string }).id;
   return true;
 }
 
@@ -105,23 +107,27 @@ export function swapPanes(state: PaneState): PaneState {
 }
 
 /**
- * 원고 곁에 대상(3막 구조, 통계 등)을 연다.
- * - 이미 어느 화면에 열려 있으면 그 화면에 포커스만 준다.
- * - 원고가 보이는 화면의 반대쪽에 연다. 원고가 안 보이면 원고를 화면 1에, 대상을 화면 2에 둔다.
+ * 선택된 화면에 대상을 연다 (사이드바, 툴바 버튼 공통 원칙).
+ * 다른 화면이 이미 그것을 열고 있으면 두 화면의 내용을 서로 바꾸고, 선택은 그대로 둔다.
+ * 나누지 않았으면 지금 화면을 바꾼다.
  */
-export function openBesideScript(state: PaneState, target: PaneTarget): PaneState {
-  const existing = paneShowing(state, target);
-  if (existing !== null) return { ...state, focus: existing };
-  const script = scriptPane(state);
-  if (state.split && script !== null) {
-    return showInPane(state, script === 0 ? 1 : 0, target);
+export function openInFocused(state: PaneState, target: PaneTarget): PaneState {
+  return showInPane(state, state.split ? state.focus : 0, target);
+}
+
+/**
+ * 통계 버튼.
+ * - 나누지 않았으면: 화면을 나누고 화면 2에 통계를 연다 (지금 보던 화면은 화면 1에 그대로). 통계만 보고 있었으면 원고로 돌아간다.
+ * - 나눴으면: 선택된 화면이 통계면 그 화면을 닫고, 아니면 선택된 화면에 통계를 연다.
+ */
+export function toggleStatsPane(state: PaneState): PaneState {
+  const stats: PaneTarget = { kind: "stats" };
+  if (!state.split) {
+    if (state.panes[0].kind === "stats") return showInPane(state, 0, { kind: "script" });
+    return showInPane({ ...state, split: true }, 1, stats);
   }
-  if (!state.split && script === 0) {
-    return showInPane({ ...state, split: true }, 1, target);
-  }
-  // 원고가 안 보이는 상태
-  const next = showInPane({ ...state, split: true }, 0, { kind: "script" });
-  return showInPane(next, 1, target);
+  if (state.panes[state.focus].kind === "stats") return closePane(state, state.focus);
+  return showInPane(state, state.focus, stats);
 }
 
 /**
@@ -141,7 +147,7 @@ export function revealScript(state: PaneState, keep: (target: PaneTarget) => boo
 /** 저장해 둔 값을 믿지 않고 검사한다. 사라진 문서나 수정고를 가리키면 원고로 바꾼다. */
 export function normalizePanes(
   state: PaneState,
-  valid: { docIds: ReadonlySet<string>; revisionIds: ReadonlySet<string>; mainScriptId: string },
+  valid: { docIds: ReadonlySet<string>; revisionIds: ReadonlySet<string>; mainScriptId: string; trashIds?: ReadonlySet<string> },
 ): PaneState {
   const fix = (t: PaneTarget): PaneTarget => {
     if (t.kind === "doc") {
@@ -149,6 +155,7 @@ export function normalizePanes(
       return valid.docIds.has(t.id) ? t : { kind: "script" };
     }
     if (t.kind === "revision") return valid.revisionIds.has(t.id) ? t : { kind: "script" };
+    if (t.kind === "trash") return valid.trashIds?.has(t.id) ? t : { kind: "script" };
     return t;
   };
   let first = fix(state.panes[0]);
@@ -168,7 +175,7 @@ function parseTarget(value: unknown): PaneTarget | null {
   if (!value || typeof value !== "object") return null;
   const v = value as { kind?: unknown; id?: unknown };
   if (v.kind === "script" || v.kind === "stats") return { kind: v.kind };
-  if ((v.kind === "doc" || v.kind === "revision") && typeof v.id === "string") return { kind: v.kind, id: v.id };
+  if ((v.kind === "doc" || v.kind === "revision" || v.kind === "trash") && typeof v.id === "string") return { kind: v.kind, id: v.id };
   return null;
 }
 

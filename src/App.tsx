@@ -27,6 +27,7 @@ import { SettingsDialog } from "./settings/SettingsDialog";
 import { AboutDialog } from "./settings/AboutDialog";
 import { ScreenplayGuideDialog, GUIDE_SEEN_KEY } from "./guide/ScreenplayGuideDialog";
 import { characterKey, sceneAtLine, type ScriptAnalysis } from "./analysis/analyze";
+import { TrashView } from "./panels/TrashView";
 import { ProjectTree } from "./panels/ProjectTree";
 import { PresetEditorView } from "./panels/PresetEditorView";
 import { SfSymbolIcon } from "./panels/sfSymbols";
@@ -49,7 +50,7 @@ import {
   INITIAL_PANES,
   closePane,
   normalizePanes,
-  openBesideScript,
+  openInFocused,
   paneShowing,
   parsePanes,
   revealScript,
@@ -57,6 +58,7 @@ import {
   scriptPane,
   serializePanes,
   setSplit,
+  toggleStatsPane,
   showInPane,
   swapPanes,
   type PaneIndex,
@@ -127,7 +129,7 @@ type PresetModalState = {
 };
 
 /** 툴바 오른쪽의 아이콘 버튼 그림 */
-function ToolbarIcon({ kind }: { kind: "settings" | "focus" | "guide" }) {
+function ToolbarIcon({ kind }: { kind: "settings" | "focus" | "guide" | "split" | "stats" | "sidebar" }) {
   return (
     <svg
       className="toolbar-icon"
@@ -154,6 +156,19 @@ function ToolbarIcon({ kind }: { kind: "settings" | "focus" | "guide" }) {
           <circle cx="8" cy="8" r="1.6" />
         </>
       )}
+      {kind === "sidebar" && (
+        <>
+          <rect x="2" y="3" width="12" height="10" rx="1.5" />
+          <path d="M6 3v10M3.6 5.5h1M3.6 7.5h1" />
+        </>
+      )}
+      {kind === "split" && (
+        <>
+          <rect x="2" y="3" width="12" height="10" rx="1.5" />
+          <path d="M8 3v10" />
+        </>
+      )}
+      {kind === "stats" && <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />}
       {kind === "guide" && (
         <>
           <path d="M2 3.2c1.9-.7 4-.5 6 .8 2-1.3 4.1-1.5 6-.8v9c-1.9-.7-4-.5-6 .8-2-1.3-4.1-1.5-6-.8z" />
@@ -270,7 +285,7 @@ function App() {
     focusedShown.kind === "doc" ? (findNode(project.tree, focusedShown.id) as DocNode | null) : null;
   const isScript = focusedShown.kind === "script";
 
-  // 쓰기 도움말: 요소를 처음 쓸 때 원고 오른쪽 위에 한 번만 작은 알림을 띄운다 (writingHints.ts)
+  // 요소 도움말: 요소를 처음 쓸 때 원고 오른쪽 위에 한 번만 작은 알림을 띄운다 (writingHints.ts)
   const [tip, setTip] = useState<Tip | null>(null);
   useEffect(() => {
     if (!isScript || !settings.showWritingHints) return;
@@ -313,16 +328,6 @@ function App() {
   useEffect(() => {
     if (isTauri()) invoke("set_view_menu_checks", { sidebar: showSidebar, stats: showStats }).catch(() => {});
   }, [showSidebar, showStats]);
-  const structureIndex = (() => {
-    for (const i of split ? [0, 1] : [0]) {
-      const t = paneState.panes[i];
-      if (t.kind === "doc" && findNode(project.tree, t.id)?.type === "structure") return i as PaneIndex;
-    }
-    return null;
-  })();
-
-  // 툴바의 '3막 구조/스크립트' 버튼은 지금 선택한 화면의 반대쪽을 보여 준다.
-  const boardFocused = structureIndex === focusedIndex;
 
   const docTarget = useCallback(
     (id: string): PaneTarget => (id === mainScriptId ? { kind: "script" } : { kind: "doc", id }),
@@ -341,13 +346,9 @@ function App() {
     [openDoc, openMainScript],
   );
 
-  /** 포커스가 있는 화면에 연다. 다른 화면이 이미 열고 있으면 그 화면으로 포커스만 옮긴다. */
+  /** 선택된 화면에 연다. 다른 화면이 이미 열고 있으면 두 화면의 내용을 서로 바꾼다 (선택은 그대로). */
   const openTarget = useCallback(
-    (target: PaneTarget) => {
-      const s = paneRef.current;
-      const at = paneShowing(s, target);
-      applyPanes(at !== null ? { ...s, focus: at } : showInPane(s, s.split ? s.focus : 0, target));
-    },
+    (target: PaneTarget) => applyPanes(openInFocused(paneRef.current, target)),
     [applyPanes],
   );
 
@@ -399,11 +400,8 @@ function App() {
   }, [applyPanes, setPresetModal, setShowSidebar, showSidebar]);
 
   const toggleStats = useCallback(() => {
-    const s = paneRef.current;
-    const at = paneShowing(s, { kind: "stats" });
-    if (at !== null) dismissPane(at);
-    else applyPanes(openBesideScript(s, { kind: "stats" }));
-  }, [applyPanes, dismissPane]);
+    applyPanes(toggleStatsPane(paneRef.current));
+  }, [applyPanes]);
 
   const setRatio = useCallback((ratio: number) => setPaneState((s) => ({ ...s, ratio })), []);
 
@@ -423,15 +421,16 @@ function App() {
       docIds: new Set(visibleDocs.map((d) => d.id)),
       revisionIds: new Set(project.revisions.map((r) => r.id)),
       mainScriptId,
+      trashIds: new Set(project.trash.map((t) => t.node.id)),
     };
     setPaneState((s) => {
       const next = normalizePanes(s, valid);
       paneRef.current = next;
       return next;
     });
-  }, [visibleDocs, project.revisions, mainScriptId]);
+  }, [visibleDocs, project.revisions, mainScriptId, project.trash]);
 
-  // 프로젝트 쪽에서 열린 문서가 바뀌면(새 문서 만들기 등) 포커스가 있는 화면에 보여준다.
+  // 프로젝트 쪽에서 열린 문서가 바뀌면(새 문서 만들기 등) 선택된 화면에 보여준다.
   const activeDocId = project.activeDoc.id;
   const lastActiveDocId = useRef(activeDocId);
   useEffect(() => {
@@ -441,8 +440,8 @@ function App() {
     const target = docTarget(activeDocId);
     const index = s.split ? s.focus : 0;
     if (sameTarget(s.panes[index], target)) return;
-    const at = paneShowing(s, target);
-    const next = at !== null ? { ...s, focus: at } : showInPane(s, index, target);
+    // 선택된 화면에 연다 (다른 화면에 있으면 서로 바꾼다)
+    const next = showInPane(s, index, target);
     paneRef.current = next;
     setPaneState(next);
   }, [activeDocId, docTarget]);
@@ -494,14 +493,6 @@ function App() {
     },
     [applyPanes, setPresetModal],
   );
-
-  /** 툴바의 '스크립트' 버튼: 원고 화면을 보이게 한다 (구조 보드는 덮어쓰지 않는다) */
-  const goToScript = useCallback(() => {
-    setPresetModal(null);
-    applyPanes(
-      revealScript(paneRef.current, (t) => t.kind === "doc" && findNode(treeRef.current, t.id)?.type === "structure"),
-    );
-  }, [applyPanes, setPresetModal]);
 
   const findCharacter = useCallback(
     (name: string) => {
@@ -816,13 +807,9 @@ function App() {
     [focusedShown.kind, presetModal, project, setPresetModal, setShowSidebar],
   );
 
-  /** 나누지 않은 상태에서는 지금 화면을 보드로 바꾸고, 나눈 상태에서는 원고 곁에 연다. */
+  /** 3막 구조 보드를 선택된 화면에 연다 (나누지 않았으면 지금 화면을 바꾼다). */
   const showBoard = useCallback(
-    (id: string) => {
-      const s = paneRef.current;
-      const target: PaneTarget = { kind: "doc", id };
-      applyPanes(s.split ? openBesideScript(s, target) : showInPane(s, 0, target));
-    },
+    (id: string) => applyPanes(openInFocused(paneRef.current, { kind: "doc", id })),
     [applyPanes],
   );
 
@@ -949,6 +936,10 @@ function App() {
       tree={project.tree}
       mainScriptId={mainScriptId}
       revisions={project.revisions}
+      trashName={(() => {
+        const t = paneState.panes[index];
+        return t.kind === "trash" ? project.trash.find((item) => item.node.id === t.id)?.node.name : undefined;
+      })()}
       zoom={zoomableIn(index) ? zoomOf(index) : undefined}
       onZoom={(direction) => changeZoom(direction, undefined, index)}
       onChange={(target) => {
@@ -1015,6 +1006,10 @@ function App() {
           }}
         />
       );
+    }
+    if (shown.kind === "trash") {
+      const item = project.trash.find((t) => t.node.id === shown.id);
+      return item ? <TrashView key={item.node.id} item={item} /> : null;
     }
     if (shown.kind === "stats") {
       return (
@@ -1112,13 +1107,14 @@ function App() {
         <div className="toolbar-left">
           <button
             type="button"
-            className={showSidebar ? "style-button active" : "style-button"}
+            className={showSidebar ? "style-button icon-button active" : "style-button icon-button"}
             aria-pressed={showSidebar}
-            title={`사이드바 보기/숨기기 (${formatCombo(settings.appShortcuts.toggleSidebar)})`}
+            aria-label="사이드바"
+            title={`사이드바 (${formatCombo(settings.appShortcuts.toggleSidebar)})`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={toggleSidebar}
           >
-            <span className="style-name">사이드바</span>
+            <ToolbarIcon kind="sidebar" />
           </button>
           <button
             type="button"
@@ -1222,37 +1218,25 @@ function App() {
         <div className="toolbar-right">
           <button
             type="button"
-            className={split ? "style-button active" : "style-button"}
+            className={split ? "style-button icon-button active" : "style-button icon-button"}
             aria-pressed={split}
-            title={`화면 나누기 켜기/끄기 (${formatCombo(settings.appShortcuts.toggleSplit)})`}
+            aria-label="화면 나누기"
+            title={`화면 나누기 (${formatCombo(settings.appShortcuts.toggleSplit)})`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={toggleSplit}
           >
-            <span className="style-name">화면 나누기</span>
+            <ToolbarIcon kind="split" />
           </button>
           <button
             type="button"
-            className={boardFocused ? "style-button active" : "style-button"}
-            aria-pressed={boardFocused}
-            title={
-              boardFocused
-                ? "원고 화면으로 돌아가기"
-                : "3막 구조 보드 열기 (세이브 더 캣 15단계)"
-            }
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => (boardFocused ? goToScript() : handleOpenOrCreateStructure(false))}
-          >
-            <span className="style-name">{boardFocused ? "스크립트" : "3막 구조"}</span>
-          </button>
-          <button
-            type="button"
-            className={showStats ? "style-button active" : "style-button"}
+            className={showStats ? "style-button icon-button active" : "style-button icon-button"}
             aria-pressed={showStats}
-            title={`통계 보기/숨기기 (${formatCombo(settings.appShortcuts.toggleStats)})`}
+            aria-label="통계"
+            title={`통계 (${formatCombo(settings.appShortcuts.toggleStats)})`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={toggleStats}
           >
-            <span className="style-name">통계</span>
+            <ToolbarIcon kind="stats" />
           </button>
         </div>
       </nav>
@@ -1322,6 +1306,15 @@ function App() {
               openTarget({ kind: "revision", id });
             }}
             onNewRevision={() => setNewRevisionOpen(true)}
+            trash={project.trash}
+            trashAutoEmptyDays={settings.trashAutoEmptyDays}
+            onRestoreTrash={project.restoreFromTrash}
+            openTrashId={focusedShown.kind === "trash" ? focusedShown.id : null}
+            onOpenTrash={(id) => {
+              setPresetModal(null);
+              openTarget({ kind: "trash", id });
+            }}
+            onEmptyTrash={project.emptyTrash}
           />
         )}
         {showSidebar && <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} onCommit={saveSidebarWidth} />}
@@ -1399,6 +1392,7 @@ function App() {
         {isScript ? (
           <>
             <span className="status-style">{styleLabel(info.style)}</span>
+            {settings.showWritingHints && <span className="status-divider" aria-hidden="true" />}
             {settings.showWritingHints && (
               <span className="status-next" title="줄 끝에서 ⏎를 누르면 다음 줄, Tab을 누르면 이 줄의 요소가 바뀝니다">
                 <kbd>⏎</kbd> {styleLabel(nextStylesFor(info.style).enter)}
@@ -1406,11 +1400,13 @@ function App() {
               </span>
             )}
             <span className="status-spacer" />
-            <span className="status-page">
-              {numberFormat.format(info.page)} / {numberFormat.format(info.pages)}페이지
+            <span className="status-counts">
+              <span className="status-page">
+                {numberFormat.format(info.page)} / {numberFormat.format(info.pages)}페이지
+              </span>
+              <span>씬 {numberFormat.format(info.scenes)}개</span>
+              <span>장소 {numberFormat.format(placeCount)}개</span>
             </span>
-            <span>씬 {numberFormat.format(info.scenes)}개</span>
-            <span>장소 {numberFormat.format(placeCount)}개</span>
             <span className="status-divider" aria-hidden="true" />
             <button
               type="button"
@@ -1433,7 +1429,7 @@ function App() {
         ) : (
           <>
             <span className="status-style">
-              {focusedShown.kind === "stats" ? "통계" : focusedShown.kind === "revision" ? "수정고" : "양식"}
+              {focusedShown.kind === "stats" ? "통계" : focusedShown.kind === "revision" ? "수정고" : focusedShown.kind === "trash" ? "휴지통" : "양식"}
             </span>
             <span className="status-spacer" />
           </>

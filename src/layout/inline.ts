@@ -153,7 +153,8 @@ export function rowSpans(raw: string, rows: readonly string[], align: Align | bo
   const out: Span[][] = [];
   let p = 0;
   for (const row of rows) {
-    while (p < visible.length && /\s/.test(clean[visible[p]])) p++;
+    // 줄 사이에서 버려진 공백만 건너뛴다. 글자 단위 줄바꿈(wrapChars)은 첫 줄 맨 앞 공백을 남기므로, 줄이 공백으로 시작하면 건너뛰지 않는다.
+    if (!/^\s/.test(row)) while (p < visible.length && /\s/.test(clean[visible[p]])) p++;
     const spans: Span[] = [];
     for (let k = 0; k < row.length; k++) {
       if (p + k >= visible.length) break;

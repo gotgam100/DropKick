@@ -44,6 +44,15 @@ type DragSceneState = {
   copyMode: boolean;
 };
 
+/** 시놉시스 칸: 비어 있으면 한 줄, 글이 늘면 그만큼 커진다 (최대 높이는 CSS max-height). */
+function growToFit(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight + 2}px`;
+  // 최대 높이(160px)에 닿기 전에는 스크롤 막대를 보이지 않는다
+  el.style.overflowY = el.scrollHeight + 2 > 160 ? "auto" : "hidden";
+}
+
 export function StructureBoardView({
   text,
   scenes,
@@ -57,6 +66,23 @@ export function StructureBoardView({
   const [selectedSceneNums, setSelectedSceneNums] = useState<number[]>([]);
   const [lastClickedNum, setLastClickedNum] = useState<number | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  // 초기화처럼 자주 쓰지 않는 일은 "⋯" 메뉴 안에 둔다 (실수로 누르지 않게)
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".structure-more")) setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
   const [newlyAddedBeatId, setNewlyAddedBeatId] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragSceneState | null>(null);
 
@@ -584,7 +610,6 @@ export function StructureBoardView({
               ↺
             </button>
           )}
-          {state.guide && <span className="beat-guide">{state.guide}</span>}
           <button
             type="button"
             className="beat-card-delete"
@@ -595,16 +620,21 @@ export function StructureBoardView({
             ×
           </button>
         </div>
+        {state.guide && <p className="beat-guide">{state.guide}</p>}
 
         {/* 1. 시놉시스 및 구상 */}
         <div className="beat-card-synopsis-section">
           <div className="beat-section-label">시놉시스 및 구상</div>
           <textarea
+            ref={growToFit}
             className="beat-synopsis"
-            rows={3}
+            rows={1}
             value={state.synopsis}
             placeholder="이 단계의 시놉시스나 구상을 적어보세요."
-            onChange={(e) => updateBeatSynopsis(state.id, e.target.value)}
+            onChange={(e) => {
+              growToFit(e.currentTarget);
+              updateBeatSynopsis(state.id, e.target.value);
+            }}
           />
         </div>
 
@@ -744,14 +774,34 @@ export function StructureBoardView({
                 </button>
               </span>
             ) : (
-              <button
-                type="button"
-                className="structure-reset-btn"
-                title="세이브 더 캣 15단계 기본 구조로 초기화합니다"
-                onClick={() => setConfirmReset(true)}
-              >
-                ↺ 3막 구조 초기화
-              </button>
+              <span className="structure-more">
+                <button
+                  type="button"
+                  className="structure-more-btn"
+                  aria-label="3막 구조 메뉴"
+                  aria-haspopup="menu"
+                  aria-expanded={moreOpen}
+                  title="더 보기"
+                  onClick={() => setMoreOpen((v) => !v)}
+                >
+                  ⋯
+                </button>
+                {moreOpen && (
+                  <span className="structure-more-menu" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      title="세이브 더 캣 15단계 기본 구조로 초기화합니다"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        setConfirmReset(true);
+                      }}
+                    >
+                      ↺ 3막 구조 초기화…
+                    </button>
+                  </span>
+                )}
+              </span>
             )}
           </div>
         </div>

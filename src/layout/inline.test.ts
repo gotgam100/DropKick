@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { wrapText } from "./metrics";
+import { wrapChars, wrapText } from "./metrics";
 import { alignOf, applyFormat, hasInline, inlineMarks, isCenteredText, isRightText, plainText, rowSpans, stripMarks } from "./inline";
 import { paginate } from "./paginate";
 
@@ -73,6 +73,19 @@ describe("글자 꾸밈과 가운데 정렬", () => {
     expect(text.replace(/\s+/g, "")).toBe("가나다라마바사아자차카");
     const boldText = spans.flat().filter((s) => s.bold).map((s) => s.text).join("").replace(/\s+/g, "");
     expect(boldText).toBe("라마바사아자");
+  });
+
+  it("글자 단위 줄바꿈: 맨 앞 띄어쓰기가 있어도 줄마다 꾸밈 글이 줄 글과 같다", () => {
+    const raw = "  대사 **굵게 쓴 대사가 길게 이어집니다** 그리고 끝";
+    const rows = wrapChars(plainText(raw), 10);
+    expect(rows[0].startsWith("  ")).toBe(true);
+    const spans = rowSpans(raw, rows);
+    rows.forEach((row, i) => expect(spans[i].map((s) => s.text).join("")).toBe(row));
+    // 대사 줄 전체로도 같다
+    const { pages } = paginate([{ style: "character", text: "민재" }, { style: "dialogue", text: raw }]);
+    for (const line of pages[0].lines.filter((l) => l.style === "dialogue")) {
+      expect(line.spans?.map((s) => s.text).join("")).toBe(line.text);
+    }
   });
 
   it("쪽 계산: 기호를 뺀 글로 줄바꿈하고, 가운데 정렬 줄은 가운데에 놓는다", () => {

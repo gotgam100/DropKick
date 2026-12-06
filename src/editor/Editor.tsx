@@ -30,6 +30,7 @@ import { currentPage, pageBreaks, paginationField, totalPages } from "./pageBrea
 import { analyzeScript, type ScriptAnalysis } from "../analysis/analyze";
 import type { DocStyle, LineStyle, OutlineStyle } from "./styles";
 import { clampPosition, type ViewPosition } from "../project/viewPositions";
+import { imeBackspaceGuard } from "./imeGuard";
 
 export type EditorInfo = {
   lines: number;
@@ -459,6 +460,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(
     if (!hostRef.current) return;
 
     const extensions: Extension = [
+      imeBackspaceGuard,
       history(),
       koreanSearchPhrases,
       searchPanelDrag(),

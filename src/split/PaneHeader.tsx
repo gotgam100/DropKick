@@ -13,6 +13,8 @@ type Props = {
   tree: ProjectNode[];
   mainScriptId: string;
   revisions: RevisionMeta[];
+  /** 휴지통 항목을 보고 있으면 그 이름 (선택 목록에 보여 준다) */
+  trashName?: string;
   /** 이 화면의 화면 비율(%). 비율을 바꿀 수 없는 화면(통계, 3막 구조 등)이면 없다 */
   zoom?: number;
   onZoom: (direction: 1 | -1) => void;
@@ -23,7 +25,7 @@ type Props = {
 
 /** 선택 목록의 값 <-> 화면 내용 */
 function encode(target: PaneTarget): string {
-  return target.kind === "doc" || target.kind === "revision" ? `${target.kind}:${target.id}` : target.kind;
+  return target.kind === "doc" || target.kind === "revision" || target.kind === "trash" ? `${target.kind}:${target.id}` : target.kind;
 }
 
 function decode(value: string): PaneTarget {
@@ -31,6 +33,7 @@ function decode(value: string): PaneTarget {
   const at = value.indexOf(":");
   const kind = value.slice(0, at);
   const id = value.slice(at + 1);
+  if (kind === "trash") return { kind: "trash", id };
   return kind === "revision" ? { kind: "revision", id } : { kind: "doc", id };
 }
 
@@ -42,6 +45,7 @@ export function PaneHeader({
   tree,
   mainScriptId,
   revisions,
+  trashName,
   zoom,
   onZoom,
   onChange,
@@ -73,6 +77,7 @@ export function PaneHeader({
         >
           <option value="script">{scriptName}</option>
           <option value="stats">통계</option>
+          {target.kind === "trash" && <option value={value}>휴지통 · {trashName ?? "버린 문서"}</option>}
           {structures.length > 0 && (
             <optgroup label="3막 구조">
               {structures.map((d) => (
