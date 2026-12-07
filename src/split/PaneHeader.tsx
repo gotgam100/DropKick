@@ -17,7 +17,11 @@ type Props = {
   trashName?: string;
   /** 이 화면의 화면 비율(%). 비율을 바꿀 수 없는 화면(통계, 3막 구조 등)이면 없다 */
   zoom?: number;
+  /** 원고를 화면 폭에 맞춰 보여 주는 중 (화면을 나눴고 비율을 따로 고르지 않음) */
+  zoomFitted?: boolean;
   onZoom: (direction: 1 | -1) => void;
+  /** 가운데 숫자: 원고 화면은 폭 맞춤으로, 다른 화면은 기본 크기로 */
+  onZoomReset: () => void;
   onChange: (target: PaneTarget) => void;
   onSwap: () => void;
   onClose: () => void;
@@ -47,11 +51,14 @@ export function PaneHeader({
   revisions,
   trashName,
   zoom,
+  zoomFitted,
   onZoom,
+  onZoomReset,
   onChange,
   onSwap,
   onClose,
 }: Props) {
+  const isScript = target.kind === "script";
   const { structures, documents } = useMemo(() => {
     // 지금 스크립트에서 보이는 문서만 (스크립트 문서와 다른 스크립트 전용 문서는 뺀다)
     const docs = visibleDocsFor(tree, mainScriptId);
@@ -119,7 +126,20 @@ export function PaneHeader({
           >
             −
           </button>
-          <span className="pane-zoom-value">{zoom}%</span>
+          <button
+            type="button"
+            className="pane-zoom-value"
+            title={
+              isScript
+                ? zoomFitted
+                  ? "경계선을 끌면 70~100%에서 따라 바뀌어요. 더 크게는 +. 누르면 100%"
+                  : "누르면 100% (그 뒤로는 경계선을 끌면 70~100%에서 따라 바뀌어요)"
+                : "누르면 기본 크기 (100%)"
+            }
+            onClick={onZoomReset}
+          >
+            {zoom}%
+          </button>
           <button
             type="button"
             className="pane-header-button"

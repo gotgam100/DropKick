@@ -3972,6 +3972,16 @@ button.timeline-seg.selected {
   border-top: 2px solid transparent;
   user-select: none;
   flex-shrink: 0;
+  /* 머리줄 폭에 따라 화면 비율 칸을 숨긴다 (아래 @container) */
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+/* 화면이 아주 좁으면 비율 칸(− 100% +)은 숨겨서 선택 목록과 겹치지 않게 (⌘+ / ⌘-는 그대로 된다) */
+@container (max-width: 340px) {
+  .pane-header .pane-zoom {
+    display: none;
+  }
 }
 
 .pane-header.focused {
@@ -3992,6 +4002,9 @@ button.timeline-seg.selected {
 }
 
 .pane-select {
+  /* 좁아지면 선택 목록이 줄어든다 (안 줄면 옆 버튼 위로 넘쳤다) */
+  min-width: 0;
+  flex: 0 1 auto;
   max-width: 220px;
   height: 22px;
   padding: 0 4px;
@@ -4008,6 +4021,7 @@ button.timeline-seg.selected {
 }
 
 .pane-header-button {
+  flex-shrink: 0;
   width: 24px;
   height: 22px;
   padding: 0;
@@ -4109,10 +4123,21 @@ button.timeline-seg.selected {
 
 .pane-zoom-value {
   min-width: 38px;
+  padding: 2px 2px;
+  border: none;
+  border-radius: 5px;
+  background: none;
   color: var(--muted);
+  font: inherit;
   font-size: 12px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pane-zoom-value:hover {
+  background: var(--button-hover);
+  color: var(--ink);
 }
 
 .pane-divider {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createQuoteDeck,
   FIRST_DELAY_MS,
@@ -30,25 +30,36 @@ export function FooterQuote({ customQuotes }: { customQuotes: string }) {
   const [room, setRoom] = useState<{ left: number; width: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
+  /**
+   * 푸터에서 비어 있는 자리(왼쪽 씬 제목과 오른쪽 통계 사이)를 잰다.
+   * 그 자리 안에서만 보여 주므로 다른 글자를 가리지 않는다.
+   */
+  const measure = useCallback(() => {
+    const bar = ref.current?.parentElement;
+    const gap = bar?.querySelector<HTMLElement>(".status-spacer");
+    if (!bar || !gap) return null;
+    const barBox = bar.getBoundingClientRect();
+    const gapBox = gap.getBoundingClientRect();
+    const width = gapBox.width - SIDE_GAP * 2;
+    return width >= MIN_ROOM ? { left: gapBox.left - barBox.left + SIDE_GAP, width } : null;
+  }, []);
+
+  // 떠 있는 동안 푸터가 바뀌면(화면을 바꿔 오른쪽 통계가 길어짐, 창 크기) 자리를 다시 재고, 모자라면 감춘다
+  useEffect(() => {
+    if (!line) return;
+    const id = setInterval(() => {
+      const spot = measure();
+      if (!spot) setShown(false);
+      setRoom((prev) => (spot && (!prev || prev.left !== spot.left || prev.width !== spot.width) ? spot : prev));
+    }, 300);
+    return () => clearInterval(id);
+  }, [line, measure]);
+
   useEffect(() => {
     const next = createQuoteDeck(quotePool(customQuotes));
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     const wait = (ms: number) => new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)));
-    /**
-     * 푸터에서 비어 있는 자리(왼쪽 씬 제목과 오른쪽 통계 사이)를 잰다.
-     * 그 자리 안에서만 보여 주므로 다른 글자를 가리지 않는다.
-     */
-    const measure = () => {
-      const bar = ref.current?.parentElement;
-      const gap = bar?.querySelector<HTMLElement>(".status-spacer");
-      if (!bar || !gap) return null;
-      const barBox = bar.getBoundingClientRect();
-      const gapBox = gap.getBoundingClientRect();
-      const width = gapBox.width - SIDE_GAP * 2;
-      return width >= MIN_ROOM ? { left: gapBox.left - barBox.left + SIDE_GAP, width } : null;
-    };
-
     const run = async () => {
       await wait(randomDelay(FIRST_DELAY_MS));
       while (!cancelled) {
@@ -91,7 +102,7 @@ export function FooterQuote({ customQuotes }: { customQuotes: string }) {
       setShown(false);
       setLine(null);
     };
-  }, [customQuotes]);
+  }, [customQuotes, measure]);
 
   if (!line) return <div ref={ref} className="status-quote" hidden />;
   return (

@@ -19,6 +19,7 @@ import {
   loadSettings,
   normalizeZoom,
   stepZoomPercent,
+  ZOOM_STEPS,
   type ZoomPercent,
   saveSettings,
   type AppSettings,
@@ -52,12 +53,14 @@ import {
   normalizePanes,
   openInFocused,
   paneShowing,
+  clampRatio,
   parsePanes,
   revealScript,
   revealScriptBeside,
   sameTarget,
   scriptPane,
   serializePanes,
+  secondForSplit,
   setSplit,
   toggleStatsPane,
   showInPane,
@@ -115,6 +118,8 @@ function usePanelSetting(key: string, initial: boolean) {
 const PANES_KEY = "dropkick.panes";
 /** 원고 용지 폭(8.5in)과 양옆 여백. 화면이 이보다 좁으면 용지를 줄여서 보여준다. */
 const PAPER_FIT_WIDTH = 8.5 * 96 + 32;
+/** 폭 맞춤에서 종이 말고 필요한 폭: 좌우 여백 32px + 세로 스크롤 막대 16px */
+const FIT_EXTRA = 32 + 16;
 
 function loadPaneState(): PaneState {
   let raw: string | null = null;
@@ -354,15 +359,30 @@ function App() {
     const node = findNode(project.tree, shown.id) as DocNode | null;
     return !!node && node.type !== "structure";
   };
-  /** 나눠 놓았으면 화면마다 따로, 아니면 전체 비율 */
-  const zoomOf = (index: PaneIndex): ZoomPercent => (split ? paneZoom[index] ?? settings.zoom : settings.zoom);
+  // 화면을 나누면 원고 화면이 좁아지므로, 따로 고른 비율이 없으면 용지가 잘리지 않게 그 폭에 맞춰 줄여서 보여준다(폭 맞춤).
+  // (세로 스크롤 막대 자리 16px은 빼고 맞춘다) 폭 맞춤은 70%~100%: 70%보다 좁으면 가로로 스크롤하고, 100%보다 크게 보려면 +를 누른다.
+  // −/+를 눌러 직접 고르면 그 비율로 고정되고, 머리줄의 숫자(또는 ⌘0)를 누르면 다시 폭 맞춤 100%. (줄 바꿈은 용지 기준이라 페이지 계산은 그대로다)
+  const fitPercent =
+    split && scriptPaneWidth > 0
+      ? Math.floor(Math.max(ZOOM_STEPS[0], Math.min(100, ((scriptPaneWidth - FIT_EXTRA) / (PAPER_FIT_WIDTH - 32)) * 100)))
+      : settings.zoom;
+  /** 원고 화면이 폭 맞춤으로 보이는 중인가 (나눴고, 따로 고른 비율이 없음) */
+  const scriptFitted = split && scriptIndex !== null && paneZoom[scriptIndex] === null;
+  /** 나눠 놓았으면 화면마다 따로, 아니면 전체 비율. 폭 맞춤 중인 원고 화면은 실제로 보이는 비율 */
+  const zoomOf = (index: PaneIndex): number => {
+    if (!split) return settings.zoom;
+    if (index === scriptIndex && paneZoom[index] === null) return fitPercent;
+    return paneZoom[index] ?? settings.zoom;
+  };
   // 단축키와 메뉴가 항상 지금 상태를 보도록 매번 갱신해 둔다
-  const zoomInfoRef = useRef({ split: false, focus: 0 as PaneIndex, zoomable: [false, false], zoom: [100, 100] as ZoomPercent[] });
+  const zoomInfoRef = useRef({ split: false, focus: 0 as PaneIndex, zoomable: [false, false], zoom: [100, 100] as number[], scriptIndex: null as PaneIndex | null, ratio: 0.5 });
   zoomInfoRef.current = {
     split,
+    scriptIndex,
     focus: focusedIndex,
     zoomable: [zoomableIn(0), zoomableIn(1)],
     zoom: [zoomOf(0), zoomOf(1)],
+    ratio: paneState.ratio,
   };
   const showStats = paneShowing(paneState, { kind: "stats" }) !== null;
   // 푸터에 보이는 장소 수: "실내. 장소명"까지 같으면 같은 장소
@@ -417,11 +437,17 @@ function App() {
   const toggleSplit = useCallback(() => {
     const s = paneRef.current;
     if (s.split) return applyPanes(setSplit(s, false));
+    // 화면 2에는 마지막으로 나눠 보던 화면을 다시 연다. 처음이거나 그것이 사라졌으면 원고 옆에 3막 구조 양식.
     const board = visibleDocs.find((d) => d.type === "structure");
-    const second: PaneTarget | undefined =
-      s.panes[0].kind === "script" && board ? { kind: "doc", id: board.id } : undefined;
-    applyPanes(setSplit(s, true, second));
-  }, [applyPanes, visibleDocs]);
+    const canOpen = (t: PaneTarget): boolean => {
+      if (t.kind === "doc") return visibleDocs.some((d) => d.id === t.id);
+      if (t.kind === "revision") return project.revisions.some((r) => r.id === t.id);
+      if (t.kind === "trash") return false;
+      return true;
+    };
+    const fallback: PaneTarget | undefined = s.panes[0].kind === "script" && board ? { kind: "doc", id: board.id } : undefined;
+    applyPanes(setSplit(s, true, secondForSplit(s, canOpen, fallback)));
+  }, [applyPanes, visibleDocs, project.revisions]);
 
   // ---------- 집중 모드: 툴바, 사이드바, 통계를 숨기고 원고만 보여 준다 ----------
   const [focusMode, setFocusMode] = useState(false);
@@ -585,8 +611,34 @@ function App() {
     if (info.split) {
       const i = index ?? info.focus;
       if (!info.zoomable[i]) return;
-      const z = absolute ?? stepZoomPercent(info.zoom[i] as ZoomPercent, direction);
-      if (z === info.zoom[i]) return;
+      // 나눈 화면의 원고에서 "기본 크기"(가운데 숫자, ⌘0)는 폭 맞춤 100%로.
+      // 원고 화면이 100% 종이보다 좁으면 경계선을 옮겨 넓힌다(다른 화면이 좁아짐, 25~75% 안에서).
+      if (absolute === 100 && i === info.scriptIndex) {
+        setPaneZoom((prev) => {
+          const next: [ZoomPercent | null, ZoomPercent | null] = [prev[0], prev[1]];
+          next[i] = null;
+          return next;
+        });
+        const width = scriptPaneRef.current?.getBoundingClientRect().width ?? 0;
+        const wanted = PAPER_FIT_WIDTH - 32 + FIT_EXTRA;
+        let fits = true;
+        if (width > 0 && width < wanted) {
+          const share = i === 0 ? info.ratio : 1 - info.ratio;
+          const nextShare = (share * wanted) / width + 0.002;
+          const ratio = clampRatio(i === 0 ? nextShare : 1 - nextShare);
+          // 25~75%에서 막히면 100%가 다 들어가지 않는다
+          fits = (i === 0 ? ratio : 1 - ratio) >= nextShare - 0.001;
+          setPaneState((s) => ({ ...s, ratio }));
+        }
+        setNotice({
+          text: fits ? `화면 ${i + 1} 비율: 100%` : `화면 ${i + 1}: 창이 좁아서 들어가는 만큼만 넓혔어요`,
+          key: Date.now(),
+        });
+        return;
+      }
+      const z = absolute ?? stepZoomPercent(info.zoom[i], direction);
+      // 끝에 닿았거나 (폭 맞춤이 가장 작은 단계보다 작을 때 −처럼) 반대로 가면 그대로 둔다
+      if (z === info.zoom[i] || (absolute === undefined && (z - info.zoom[i]) * direction < 0)) return;
       setPaneZoom((prev) => {
         const next: [ZoomPercent | null, ZoomPercent | null] = [prev[0], prev[1]];
         next[i] = z;
@@ -904,7 +956,7 @@ function App() {
   const [toolbarToolsRaw, setToolbarTools] = useState<ToolEntry[]>(loadToolbar);
   // 도구 종류가 바뀌어도(예: 작성 가이드를 왼쪽 고정으로 뺌) 예전 목록에 남은 것은 버린다
   const toolbarTools = useMemo(() => normalizeToolbar(toolbarToolsRaw), [toolbarToolsRaw]);
-  // 요소 버튼을 원고 종이 가운데에 맞추려고, 원고 칸 오른쪽 스크롤 막대 폭만큼 도구 막대 오른쪽을 비운다
+  // 요소 버튼을 원고 종이 가운데에 맞추려고, 원고 칸 오른쪽 스크롤 막대 폭을 재서 그 절반만큼 요소 버튼을 왼쪽으로 옮긴다
   const [deskScrollbar, setDeskScrollbar] = useState(0);
   useEffect(() => {
     const desk = document.querySelector(".workspace .desk") as HTMLElement | null;
@@ -1090,12 +1142,8 @@ function App() {
     const z = zoomOf(index);
     return z !== 100 ? { zoom: z / 100 } : undefined;
   };
-  // 화면을 나누면 원고 화면이 좁아지므로, 용지가 잘리지 않게 그 폭에 맞춰 줄여서 보여준다.
-  // (줄 바꿈은 용지 기준이라 화면 비율만 바뀌고 페이지 계산은 그대로다)
-  const scriptZoom =
-    split && scriptPaneWidth > 0
-      ? Math.max(0.4, Math.min(zoomOf(scriptIndex ?? 0) / 100, (scriptPaneWidth - 32) / (PAPER_FIT_WIDTH - 32)))
-      : zoomOf(scriptIndex ?? 0) / 100;
+  // 원고 용지 비율 (나눴을 때 폭 맞춤은 위 fitPercent)
+  const scriptZoom = zoomOf(scriptIndex ?? 0) / 100;
   const scriptZoomStyle = scriptZoom !== 1 ? { zoom: scriptZoom } : undefined;
 
   const paneStyle = (index: PaneIndex): CSSProperties =>
@@ -1116,7 +1164,9 @@ function App() {
         return t.kind === "trash" ? project.trash.find((item) => item.node.id === t.id)?.node.name : undefined;
       })()}
       zoom={zoomableIn(index) ? zoomOf(index) : undefined}
+      zoomFitted={scriptFitted && index === scriptIndex}
       onZoom={(direction) => changeZoom(direction, undefined, index)}
+      onZoomReset={() => changeZoom(1, 100, index)}
       onChange={(target) => {
         if (presetPane === index) setPresetModal(null);
         applyPanes(showInPane(paneRef.current, index, target));

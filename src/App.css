@@ -214,11 +214,10 @@ body {
 .toolbar-main {
   flex: 1;
   min-width: 0;
+  container: toolbar-main / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: stretch;
-  /* 원고 칸의 스크롤 막대만큼 비워서, 요소 버튼이 원고 종이의 가운데에 오게 (App.tsx deskScrollbar) */
-  padding-right: var(--desk-scrollbar, 0px);
 }
 
 /*
@@ -244,6 +243,10 @@ body {
 .toolbar-center {
   justify-content: center;
   padding: 0 12px;
+  /* 원고 칸 오른쪽 스크롤 막대 폭의 절반만큼 왼쪽으로: 요소 버튼이 원고 종이 가운데에 온다.
+     (도구 막대 오른쪽을 비우면 원고 하나일 때만 도구가 창 끝에서 떨어져 보였다. App.tsx deskScrollbar) */
+  position: relative;
+  left: calc(var(--desk-scrollbar, 0px) / -2);
 }
 
 /*
@@ -324,12 +327,20 @@ body {
   color: var(--muted);
 }
 
+/* 창이 좁거나 사이드바가 넓어 요소 버튼이 다 안 들어가면 단축키 표시(⌘1…)를 숨긴다 (말풍선에는 그대로 있다) */
+@container toolbar-main (max-width: 620px) {
+  .toolbar .toolbar-center .style-button kbd {
+    display: none;
+  }
+}
+
 /* ---------- 원고 용지 ---------- */
 
 .desk {
   flex: 1;
   overflow-y: auto;
-  overflow-x: hidden;
+  /* 화면 비율을 키워 용지가 화면보다 넓으면 가로로 스크롤한다 */
+  overflow-x: auto;
   padding: 40px 16px 80px;
 }
 
@@ -500,7 +511,8 @@ body {
   display: none;
 }
 
-.app.scene-numbers-left .paper .cm-scene-num-left::after {
+/* 원고 편집기의 씬 번호 칸에만 (작성 가이드 예시는 이미 "1."로 써 있어서 점이 두 번 찍혔다) */
+.app.scene-numbers-left .paper .cm-scene-number > .cm-scene-num-left::after {
   content: ".";
 }
 

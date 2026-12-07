@@ -22,6 +22,8 @@ export type PaneState = {
   focus: PaneIndex;
   /** 화면 1이 차지하는 너비 비율 (0.25 ~ 0.75) */
   ratio: number;
+  /** 화면 나누기를 끌 때 닫힌 화면 (다시 나누면 화면 2에 이것을 연다) */
+  lastSecond?: PaneTarget;
 };
 
 export const MIN_RATIO = 0.25;
@@ -81,12 +83,23 @@ export function setSplit(state: PaneState, on: boolean, second?: PaneTarget): Pa
   if (!on) {
     // 포커스가 있던 화면의 내용을 남긴다.
     const keep = state.panes[state.focus];
-    return { ...state, split: false, panes: [keep, state.panes[1]], focus: 0 };
+    const closed = state.panes[state.focus === 0 ? 1 : 0];
+    return { ...state, split: false, panes: [keep, closed], focus: 0, lastSecond: closed };
   }
   const first = state.panes[0];
   const target = second ?? defaultSecond(first);
   // 나누기만 켰을 뿐이므로 지금 보던 화면(화면 1)에 포커스를 둔다.
   return { ...showInPane({ ...state, split: true }, 1, target), focus: 0 };
+}
+
+/**
+ * 화면 나누기 버튼을 눌렀을 때 화면 2에 열 것: 마지막으로 닫은 화면이 아직 열 수 있고 화면 1과 다르면 그것,
+ * 아니면 `fallback`(원고 옆이면 3막 구조 양식), 그것도 없으면 기본(원고 옆은 통계, 그 밖은 원고).
+ */
+export function secondForSplit(state: PaneState, canOpen: (target: PaneTarget) => boolean, fallback?: PaneTarget): PaneTarget {
+  const last = state.lastSecond;
+  if (last && !sameTarget(last, state.panes[0]) && canOpen(last)) return last;
+  return fallback ?? defaultSecond(state.panes[0]);
 }
 
 function defaultSecond(first: PaneTarget): PaneTarget {
@@ -97,7 +110,7 @@ function defaultSecond(first: PaneTarget): PaneTarget {
 export function closePane(state: PaneState, index: PaneIndex): PaneState {
   if (!state.split) return state;
   const keep = state.panes[index === 0 ? 1 : 0];
-  return { ...state, split: false, panes: [keep, state.panes[index]], focus: 0 };
+  return { ...state, split: false, panes: [keep, state.panes[index]], focus: 0, lastSecond: state.panes[index] };
 }
 
 /** 두 화면의 내용을 서로 바꾼다. */
@@ -179,7 +192,7 @@ export function normalizePanes(
 
 /** 앱 설정에 저장할 값으로 바꾸고 되돌린다. */
 export function serializePanes(state: PaneState): string {
-  return JSON.stringify({ v: 1, split: state.split, panes: state.panes, focus: state.focus, ratio: state.ratio });
+  return JSON.stringify({ v: 1, split: state.split, panes: state.panes, focus: state.focus, ratio: state.ratio, lastSecond: state.lastSecond });
 }
 
 function parseTarget(value: unknown): PaneTarget | null {
@@ -193,7 +206,8 @@ function parseTarget(value: unknown): PaneTarget | null {
 export function parsePanes(raw: string | null): PaneState {
   if (!raw) return INITIAL_PANES;
   try {
-    const data = JSON.parse(raw) as { split?: unknown; panes?: unknown; focus?: unknown; ratio?: unknown };
+    const data = JSON.parse(raw) as { split?: unknown; panes?: unknown; focus?: unknown; ratio?: unknown; lastSecond?: unknown };
+    const lastSecond = parseTarget(data.lastSecond) ?? undefined;
     const list = Array.isArray(data.panes) ? data.panes.map(parseTarget) : [];
     const a = list[0] ?? INITIAL_PANES.panes[0];
     const b = list[1] ?? INITIAL_PANES.panes[1];
@@ -202,6 +216,7 @@ export function parsePanes(raw: string | null): PaneState {
       panes: [a, b],
       focus: data.focus === 1 && data.split === true ? 1 : 0,
       ratio: clampRatio(typeof data.ratio === "number" ? data.ratio : 0.5),
+      ...(lastSecond ? { lastSecond } : {}),
     };
   } catch {
     return INITIAL_PANES;

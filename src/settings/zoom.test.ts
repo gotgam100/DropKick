@@ -13,4 +13,11 @@ describe("화면 비율 단계", () => {
     expect(stepZoomPercent(200, 1)).toBe(200);
     expect(stepZoomPercent(70, -1)).toBe(70);
   });
+
+  it("단계 사이 값(폭에 맞춘 비율)에서는 가장 가까운 다음 단계로 간다", () => {
+    expect(stepZoomPercent(85, 1)).toBe(90);
+    expect(stepZoomPercent(85, -1)).toBe(80);
+    expect(stepZoomPercent(55, 1)).toBe(70);
+    expect(stepZoomPercent(130, 1)).toBe(150);
+  });
 });

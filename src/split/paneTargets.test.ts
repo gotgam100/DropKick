@@ -9,6 +9,7 @@ import {
   revealScript,
   revealScriptBeside,
   scriptPane,
+  secondForSplit,
   serializePanes,
   setSplit,
   showInPane,
@@ -218,5 +219,39 @@ describe("저장과 불러오기", () => {
     expect(clampRatio(0.05)).toBe(0.25);
     expect(clampRatio(0.99)).toBe(0.75);
     expect(clampRatio(NaN)).toBe(0.5);
+  });
+});
+
+describe("다시 나누면 마지막으로 나눠 보던 화면", () => {
+  const doc = { kind: "doc" as const, id: "note" };
+  const board = { kind: "doc" as const, id: "board" };
+  const all = () => true;
+
+  it("문서 화면을 닫고 다시 나누면 그 문서가 화면 2에 열린다 (3막 구조가 아니라)", () => {
+    const closed = closePane(split({ kind: "script" }, doc), 1);
+    expect(closed.lastSecond).toEqual(doc);
+    const second = secondForSplit(closed, all, board);
+    expect(second).toEqual(doc);
+    expect(setSplit(closed, true, second).panes).toEqual([{ kind: "script" }, doc]);
+  });
+
+  it("화면 나누기 버튼으로 끌 때도 선택되지 않은 쪽을 기억한다", () => {
+    const off = setSplit({ ...split({ kind: "script" }, doc), focus: 1 }, false);
+    expect(off.panes[0]).toEqual(doc);
+    expect(off.lastSecond).toEqual({ kind: "script" });
+  });
+
+  it("처음이거나, 기억한 문서가 사라졌거나, 화면 1과 같으면 대신 열 것을 쓴다", () => {
+    expect(secondForSplit(INITIAL_PANES, all, board)).toEqual(board);
+    const closed = closePane(split({ kind: "script" }, doc), 1);
+    expect(secondForSplit(closed, () => false, board)).toEqual(board);
+    expect(secondForSplit({ ...closed, panes: [doc, doc] }, all, board)).toEqual(board);
+    expect(secondForSplit(INITIAL_PANES, all)).toEqual({ kind: "stats" });
+  });
+
+  it("저장했다가 읽어도 기억한다", () => {
+    const closed = closePane(split({ kind: "script" }, doc), 1);
+    expect(parsePanes(serializePanes(closed)).lastSecond).toEqual(doc);
+    expect(parsePanes(serializePanes(INITIAL_PANES)).lastSecond).toBeUndefined();
   });
 });

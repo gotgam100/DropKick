@@ -12,10 +12,13 @@ export type ZoomPercent = 70 | 80 | 90 | 100 | 120 | 150 | 200;
 /** ⌘+ / ⌘- 로 오가는 화면 비율 단계 */
 export const ZOOM_STEPS: readonly ZoomPercent[] = [70, 80, 90, 100, 120, 150, 200];
 
-/** 화면 비율을 한 단계 키우거나(1) 줄인 값. 끝에 닿으면 그대로 */
-export function stepZoomPercent(current: ZoomPercent, direction: 1 | -1): ZoomPercent {
-  const at = ZOOM_STEPS.indexOf(current);
-  return ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, at + direction))];
+/**
+ * 화면 비율을 한 단계 키우거나(1) 줄인 값. 끝에 닿으면 그대로.
+ * 단계 사이 값(화면을 나눴을 때 폭에 맞춘 85% 같은 값)에서는 그보다 큰(작은) 가장 가까운 단계로 간다.
+ */
+export function stepZoomPercent(current: number, direction: 1 | -1): ZoomPercent {
+  if (direction > 0) return ZOOM_STEPS.find((s) => s > current) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+  return [...ZOOM_STEPS].reverse().find((s) => s < current) ?? ZOOM_STEPS[0];
 }
 export type AutosaveInterval = 3000 | 10000 | 30000 | 0;
 
