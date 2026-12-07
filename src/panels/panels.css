@@ -1391,13 +1391,6 @@
   border-color: var(--caret);
 }
 
-.dialog-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 4px 0 10px 82px;
-  color: var(--ink);
-}
 
 .dialog-actions {
   display: flex;
@@ -4243,62 +4236,12 @@ body.pane-resizing .pane-body {
 
 /* ---------- 내보내기 창 ---------- */
 
-.export-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 320px;
-  overflow-y: auto;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--paper);
-}
 
-.export-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 6px;
-  border-radius: 5px;
-}
 
-.export-row:hover {
-  background: var(--chrome);
-}
 
-.export-row span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.export-row em {
-  color: var(--muted);
-  font-size: 11.5px;
-  font-style: normal;
-}
 
-.export-sep {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 6px;
-  padding: 6px 6px 2px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 11.5px;
-}
 
-.export-all {
-  border: 0;
-  background: none;
-  color: var(--caret);
-  font: inherit;
-  cursor: pointer;
-}
 
 /* ---------- 찾기 · 바꾸기 창 (CodeMirror) ---------- */
 
@@ -4626,17 +4569,7 @@ body.pane-resizing .pane-body {
   font-size: 11px;
 }
 
-.import-section {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
 
-.import-section h3 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 700;
-}
 
 .import-stats {
   display: grid;
@@ -4644,35 +4577,14 @@ body.pane-resizing .pane-body {
   gap: 8px;
 }
 
-.import-stats div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 8px 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
 
 .import-stats strong {
   font-size: 20px;
   line-height: 1.2;
 }
 
-.import-stats span,
-.import-names span {
-  color: var(--muted);
-  font-size: 11px;
-}
 
-.import-names,
-.import-note {
-  margin: 8px 0 0;
-}
 
-.import-note {
-  color: var(--muted);
-  font-size: 12px;
-}
 
 .import-count {
   margin-left: 4px;
@@ -4684,25 +4596,9 @@ body.pane-resizing .pane-body {
   font-weight: 600;
 }
 
-.import-ok {
-  margin: 0;
-  color: var(--muted);
-}
 
-.import-group + .import-group {
-  margin-top: 10px;
-}
 
-.import-group-title {
-  margin: 0;
-  font-weight: 600;
-}
 
-.import-group-hint {
-  margin: 2px 0 4px;
-  color: var(--muted);
-  font-size: 12px;
-}
 
 .import-review-list {
   margin: 0;
@@ -4734,28 +4630,9 @@ body.pane-resizing .pane-body {
   color: var(--muted);
 }
 
-.import-guide ul {
-  margin: 0;
-  padding-left: 18px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
 
-.import-choice {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 3px 0;
-}
 
-.import-title {
-  margin: 4px 0 6px 22px;
-}
 
-.import-line { justify-content: space-between; gap: 12px; }
-.import-line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.import-line select { flex-shrink: 0; }
 
 /* 씬헤딩을 지웠을 때 남은 요약을 보여 주는 인용 */
 .orphan-quote {
@@ -6716,4 +6593,119 @@ textarea.settings-input {
 
 .zoom-pop.disabled button {
   opacity: 0.4;
+}
+
+/* ---- 대화상자를 설정 창과 같은 모양으로 (작은 묶음 제목 + 둥근 카드, 스위치, 펼침 목록) ---- */
+.dialog-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog-hint-after {
+  margin: 10px 4px 0;
+  font-size: 12px;
+}
+
+/* 카드 줄 안의 글 입력 칸: 이름 오른쪽을 꽉 채운다 */
+.dialog-groups .settings-row-main:has(.dialog-row-input) .settings-row-text {
+  flex: 0 0 64px;
+}
+
+.dialog-groups .settings-row-main:has(.dialog-row-input) .settings-row-control {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+}
+
+.settings-input.dialog-row-input {
+  width: 100%;
+}
+
+/* 문서가 많으면 카드 안에서 스크롤 */
+.dialog-scroll-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+/* 여럿 중 하나 고르기 줄: 왼쪽 동그라미, 고르면 주황 */
+.settings-choice {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.settings-choice .settings-row-main {
+  min-height: 38px;
+}
+
+.settings-radio {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.settings-choice.on .settings-radio {
+  border: 5px solid var(--caret);
+}
+
+.settings-choice:focus-visible {
+  outline: 2px solid var(--caret);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+
+/* 가져오기 결과: 큰 숫자 넷은 카드 맨 위 한 줄 */
+.import-stats {
+  padding: 12px 14px 10px;
+}
+
+.import-stats div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px;
+}
+
+.import-stats span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.import-stats + .settings-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: var(--border);
+}
+
+.import-result .settings-row-sub {
+  line-height: 1.5;
+}
+
+.import-result .import-review-list {
+  padding: 2px 0 0;
+}
+
+.import-guide-list {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.import-line-text {
+  overflow-wrap: anywhere;
 }

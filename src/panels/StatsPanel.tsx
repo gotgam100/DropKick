@@ -173,7 +173,7 @@ export function StatsPanel({
         </section>
 
         <section className="stat-section">
-          <h3>대사와 지문</h3>
+          <h3>대사와 액션</h3>
           <div className="stat-card">
             {textTotal === 0 ? (
               <p className="panel-empty">아직 글이 없습니다.</p>
@@ -182,7 +182,7 @@ export function StatsPanel({
                 <div
                   className="ratio-bar"
                   role="img"
-                  aria-label={`대사 ${dialoguePct}%, 지문 ${100 - dialoguePct}%`}
+                  aria-label={`대사 ${dialoguePct}%, 액션 ${100 - dialoguePct}%`}
                 >
                   {dialoguePct > 0 && (
                     <span
@@ -195,7 +195,7 @@ export function StatsPanel({
                     <span
                       className="ratio-action"
                       style={{ flexGrow: analysis.actionChars }}
-                      title={`지문 ${fmt.format(analysis.actionChars)}자 (${100 - dialoguePct}%)`}
+                      title={`액션 ${fmt.format(analysis.actionChars)}자 (${100 - dialoguePct}%)`}
                     />
                   )}
                 </div>
@@ -204,7 +204,7 @@ export function StatsPanel({
                     <i className="swatch ratio-dialogue" /> 대사 {dialoguePct}%
                   </span>
                   <span>
-                    <i className="swatch ratio-action" /> 지문 {100 - dialoguePct}%
+                    <i className="swatch ratio-action" /> 액션 {100 - dialoguePct}%
                   </span>
                 </div>
               </>

@@ -4,6 +4,7 @@
  * - Info: ⓘ 위에 마우스를 올리면 설명이 뜬다
  * - Group: 작은 제목 + 둥근 카드. 안의 Row는 얇은 선으로 나뉜다
  * - Row: 색 아이콘 · 이름 · ⓘ · 오른쪽 조작
+ * - Choice: 여럿 중 하나를 고르는 줄 (왼쪽 동그라미, 고르면 주황)
  */
 import type { ReactNode } from "react";
 
@@ -168,7 +169,7 @@ export function Switch({
 }
 
 /** 작은 제목 + 둥근 카드 */
-export function Group({ title, info, children, footer }: { title?: string; info?: string; children: ReactNode; footer?: ReactNode }) {
+export function Group({ title, info, children, footer }: { title?: ReactNode; info?: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <section className="settings-group">
       {title && (
@@ -250,5 +251,25 @@ export function Popup<T extends string | number>({
         </option>
       ))}
     </select>
+  );
+}
+
+/** 여럿 중 하나를 고르는 카드 줄. 줄 어디를 눌러도 고른다 */
+export function Choice({ checked, onSelect, children }: { checked: boolean; onSelect: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      className={checked ? "settings-row settings-choice on" : "settings-row settings-choice"}
+      onClick={onSelect}
+    >
+      <span className="settings-row-main">
+        <span className="settings-radio" aria-hidden="true" />
+        <span className="settings-row-text">
+          <span className="settings-row-label">{children}</span>
+        </span>
+      </span>
+    </button>
   );
 }

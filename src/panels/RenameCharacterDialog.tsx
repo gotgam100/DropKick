@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Group, Row, Switch } from "../settings/settingsUi";
 
 type Props = {
   name: string;
@@ -28,7 +29,7 @@ export function RenameCharacterDialog({ name, preview, hasProfile, onApply, onCl
   return (
     <div className="dialog-backdrop" onMouseDown={onClose}>
       <form
-        className="dialog"
+        className="dialog settings-mac-lite"
         role="dialog"
         aria-label="인물 이름 바꾸기"
         onMouseDown={(e) => e.stopPropagation()}
@@ -41,22 +42,26 @@ export function RenameCharacterDialog({ name, preview, hasProfile, onApply, onCl
       >
         <h2>인물 이름 바꾸기</h2>
         <p className="dialog-hint">원고 전체에서 "{name}"을(를) 새 이름으로 바꿉니다. 바꾼 뒤 ⌘Z로 한 번에 되돌릴 수 있습니다.</p>
-        <label className="dialog-field">
-          <span>새 이름</span>
-          <input
-            ref={inputRef}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            autoFocus
-          />
-        </label>
-        <label className="dialog-check">
-          <input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} />
-          씬헤딩, 지문, 대사 속 이름도 바꾸기
-        </label>
-        <p className="dialog-hint">
+        <div className="dialog-groups">
+          <Group>
+            <Row label="새 이름">
+              <input
+                ref={inputRef}
+                className="settings-input dialog-row-input"
+                aria-label="새 이름"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                autoFocus
+              />
+            </Row>
+            <Row label="씬헤딩·액션·대사 속 이름도 바꾸기">
+              <Switch checked={everywhere} onChange={setEverywhere} label="씬헤딩·액션·대사 속 이름도 바꾸기" />
+            </Row>
+          </Group>
+        </div>
+        <p className="dialog-hint dialog-hint-after">
           인물 이름 줄 {counts.characterLines}곳
-          {everywhere && `, 지문·대사 속 ${counts.textHits}곳`}이 바뀝니다.
+          {everywhere && `, 씬헤딩·액션·대사 속 ${counts.textHits}곳`}이 바뀝니다.
           {hasProfile && " 같은 이름의 인물 설정 문서 이름도 함께 바뀝니다."}
         </p>
         <div className="dialog-actions">

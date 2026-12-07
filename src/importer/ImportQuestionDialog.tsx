@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { LINE_STYLES, STYLE_LABELS, type LineStyle } from "../editor/styles";
 import type { Answers, Question } from "./types";
+import { Choice, Group, Popup, Row } from "../settings/settingsUi";
 
 type Props = {
   questions: Question[];
@@ -37,7 +38,7 @@ export function ImportQuestionDialog({ questions, onAnswer }: Props) {
   return (
     <div className="dialog-backdrop">
       <form
-        className="dialog import-result"
+        className="dialog import-result settings-mac-lite"
         role="dialog"
         aria-label="가져오기 전 확인"
         onMouseDown={(e) => e.stopPropagation()}
@@ -49,64 +50,55 @@ export function ImportQuestionDialog({ questions, onAnswer }: Props) {
         <h2>가져오기 전에 확인할게요</h2>
         <p className="dialog-hint">글자 위치만으로는 확실하지 않은 부분입니다. 답해 주시면 그대로 반영해서 가져옵니다.</p>
 
-        {cover && (
-          <section className="import-section">
-            <h3>첫 쪽이 표지인가요?</h3>
-            <label className="import-choice">
-              <input type="radio" name="cover" checked={isCover} onChange={() => setIsCover(true)} />
-              <span>네, 표지입니다 (본문에서 뺍니다)</span>
-            </label>
-            {isCover && (
-              <label className="dialog-field import-title">
-                <span>제목</span>
-                <input value={title} onChange={(e) => setTitle(e.target.value)} />
-              </label>
-            )}
-            <label className="import-choice">
-              <input type="radio" name="cover" checked={!isCover} onChange={() => setIsCover(false)} />
-              <span>아니요, 본문에 포함합니다</span>
-            </label>
-          </section>
-        )}
+        <div className="dialog-groups">
+          {cover && (
+            <Group title="첫 쪽이 표지인가요?">
+              <div role="radiogroup" aria-label="첫 쪽이 표지인가요?">
+                <Choice checked={isCover} onSelect={() => setIsCover(true)}>
+                  네, 표지입니다 (본문에서 뺍니다)
+                </Choice>
+                {isCover && (
+                  <Row label="제목">
+                    <input className="settings-input dialog-row-input" aria-label="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
+                  </Row>
+                )}
+                <Choice checked={!isCover} onSelect={() => setIsCover(false)}>
+                  아니요, 본문에 포함합니다
+                </Choice>
+              </div>
+            </Group>
+          )}
 
-        {character && (
-          <section className="import-section">
-            <h3>인물 이름은 어느 글인가요?</h3>
-            <p className="import-group-hint">대사 앞에 나오는 인물 이름이 적힌 쪽을 골라 주세요.</p>
-            {character.options.map((option) => (
-              <label className="import-choice" key={option.x}>
-                <input type="radio" name="character" checked={characterX === option.x} onChange={() => setCharacterX(option.x)} />
-                <span>{option.samples.join(" · ")}</span>
-              </label>
-            ))}
-            <label className="import-choice">
-              <input type="radio" name="character" checked={characterX < 0} onChange={() => setCharacterX(-1)} />
-              <span>이 중에는 없어요 (인물 이름 줄이 따로 없습니다)</span>
-            </label>
-          </section>
-        )}
+          {character && (
+            <Group title="인물 이름은 어느 글인가요?" info="대사 앞에 나오는 인물 이름이 적힌 쪽을 골라 주세요.">
+              <div role="radiogroup" aria-label="인물 이름은 어느 글인가요?">
+                {character.options.map((option) => (
+                  <Choice key={option.x} checked={characterX === option.x} onSelect={() => setCharacterX(option.x)}>
+                    {option.samples.join(" · ")}
+                  </Choice>
+                ))}
+                <Choice checked={characterX < 0} onSelect={() => setCharacterX(-1)}>
+                  이 중에는 없어요 (인물 이름 줄이 따로 없습니다)
+                </Choice>
+              </div>
+            </Group>
+          )}
 
-        {subheader && (
-          <section className="import-section">
-            <h3>이 줄들은 어떤 요소인가요?</h3>
-            <p className="import-group-hint">본문과 글씨체가 달라서 자동으로 정하기 어려웠던 줄입니다. 줄마다 요소을 골라 주세요.</p>
-            {subheader.samples.map((text) => (
-              <label className="import-choice import-line" key={text}>
-                <span className="import-line-text">{text}</span>
-                <select
-                  value={lineStyles[text] ?? "subheader"}
-                  onChange={(e) => setLineStyles({ ...lineStyles, [text]: e.target.value as LineStyle })}
-                >
-                  {LINE_STYLES.map((style) => (
-                    <option key={style} value={style}>
-                      {STYLE_LABELS[style]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </section>
-        )}
+          {subheader && (
+            <Group title="이 줄들은 어떤 요소인가요?" info="본문과 글씨체가 달라서 자동으로 정하기 어려웠던 줄입니다. 줄마다 요소를 골라 주세요.">
+              {subheader.samples.map((text) => (
+                <Row key={text} label={<span className="import-line-text">{text}</span>}>
+                  <Popup
+                    label={`${text} 요소`}
+                    value={lineStyles[text] ?? "subheader"}
+                    options={LINE_STYLES.map((style) => ({ value: style, label: STYLE_LABELS[style] }))}
+                    onChange={(style) => setLineStyles({ ...lineStyles, [text]: style as LineStyle })}
+                  />
+                </Row>
+              ))}
+            </Group>
+          )}
+        </div>
 
         <div className="dialog-actions">
           <button type="button" onClick={() => onAnswer(null)}>

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { ImportReport, ReviewItem, ReviewKind } from "./types";
+import { Group, Row } from "../settings/settingsUi";
 
 export type ImportResult = {
   /** 가져온 파일 이름 (확장자 없이) */
@@ -17,12 +18,12 @@ const GROUPS: { kind: ReviewKind; title: string; hint: string }[] = [
   {
     kind: "no-character",
     title: "인물 이름을 찾지 못했습니다",
-    hint: "대사가 액션으로 들어갔을 수 있습니다. 인물 이름과 대사 줄의 요소을 확인해 주세요.",
+    hint: "대사가 액션으로 들어갔을 수 있습니다. 인물 이름과 대사 줄의 요소를 확인해 주세요.",
   },
   {
     kind: "orphan-dialogue",
     title: "대사 자리에 있지만 인물 이름이 없는 글",
-    hint: "액션으로 넣었습니다. 대사라면 앞에 인물 이름을 적고 줄 요소을 바꿔 주세요.",
+    hint: "액션으로 넣었습니다. 대사라면 앞에 인물 이름을 적고 줄 요소를 바꿔 주세요.",
   },
   {
     kind: "missing-text",
@@ -72,67 +73,69 @@ export function ImportResultDialog({ result, onClose }: { result: ImportResult; 
 
   return (
     <div className="dialog-backdrop" onMouseDown={onClose}>
-      <div className="dialog import-result" role="dialog" aria-label="가져오기 결과" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="dialog import-result settings-mac-lite" role="dialog" aria-label="가져오기 결과" onMouseDown={(e) => e.stopPropagation()}>
         <h2>가져오기 결과</h2>
         <p className="import-source">
           {result.fileName} <span className="import-badge">{result.kind === "pdf" ? "PDF" : result.kind === "hwpx" ? "한글" : "Word"}</span>
         </p>
 
-        <section className="import-section">
-          <h3>가져온 내용</h3>
-          <div className="import-stats">
-            <div>
-              <strong>{report.scenes}</strong>
-              <span>씬</span>
-            </div>
-            <div>
-              <strong>{report.characters.length}</strong>
-              <span>인물</span>
-            </div>
-            <div>
-              <strong>{report.dialogues}</strong>
-              <span>대사</span>
-            </div>
-            <div>
-              <strong>{report.actions}</strong>
-              <span>액션</span>
-            </div>
-          </div>
-          {report.characters.length > 0 && (
-            <p className="import-names">
-              <span>등장 인물</span> {report.characters.join(", ")}
-            </p>
-          )}
-          {report.removed > 0 && <p className="import-note">쪽 번호·머리말 등 {report.removed}줄은 원고에서 뺐습니다.</p>}
-        </section>
-
-        <section className="import-section">
-          <h3>
-            확인하면 좋은 곳 <span className="import-count">{report.review.length}</span>
-          </h3>
-          {groups.length === 0 ? (
-            <p className="import-ok">어색해 보이는 곳을 찾지 못했습니다.</p>
-          ) : (
-            groups.map((g) => (
-              <div className="import-group" key={g.kind}>
-                <p className="import-group-title">
-                  {g.title} <span className="import-count">{g.items.length}</span>
-                </p>
-                <p className="import-group-hint">{g.hint}</p>
-                <ReviewList items={g.items} />
+        <div className="dialog-groups">
+          <Group title="가져온 내용">
+            <div className="import-stats">
+              <div>
+                <strong>{report.scenes}</strong>
+                <span>씬</span>
               </div>
-            ))
-          )}
-        </section>
+              <div>
+                <strong>{report.characters.length}</strong>
+                <span>인물</span>
+              </div>
+              <div>
+                <strong>{report.dialogues}</strong>
+                <span>대사</span>
+              </div>
+              <div>
+                <strong>{report.actions}</strong>
+                <span>액션</span>
+              </div>
+            </div>
+            {report.characters.length > 0 && <Row label="등장 인물" sub={report.characters.join(", ")} />}
+            {report.removed > 0 && <Row label="뺀 줄" sub={`쪽 번호·머리말 등 ${report.removed}줄은 원고에서 뺐습니다.`} />}
+          </Group>
 
-        <section className="import-section import-guide">
-          <h3>안내</h3>
-          <ul>
-            <li>글자의 위치와 모양으로 줄 요소을 짐작한 결과라, 문서에 따라 틀릴 수 있습니다.</li>
-            <li>왼쪽 씬 목록과 오른쪽 통계(인물별 대사량)를 보며 한 번 훑어봐 주세요.</li>
-            <li>원래 파일은 그대로이고, 저장하면 새 프로젝트로 만들어집니다.</li>
-          </ul>
-        </section>
+          <Group
+            title={
+              <>
+                확인하면 좋은 곳 <span className="import-count">{report.review.length}</span>
+              </>
+            }
+          >
+            {groups.length === 0 ? (
+              <Row label="어색해 보이는 곳을 찾지 못했습니다." />
+            ) : (
+              groups.map((g) => (
+                <Row
+                  key={g.kind}
+                  label={
+                    <>
+                      {g.title} <span className="import-count">{g.items.length}</span>
+                    </>
+                  }
+                  sub={g.hint}
+                  below={<ReviewList items={g.items} />}
+                />
+              ))
+            )}
+          </Group>
+
+          <Group title="안내">
+            <ul className="import-guide-list">
+              <li>글자의 위치와 모양으로 줄 요소를 짐작한 결과라, 문서에 따라 틀릴 수 있습니다.</li>
+              <li>왼쪽 씬 목록과 오른쪽 통계(인물별 대사량)를 보며 한 번 훑어봐 주세요.</li>
+              <li>원래 파일은 그대로이고, 저장하면 새 프로젝트로 만들어집니다.</li>
+            </ul>
+          </Group>
+        </div>
 
         <div className="dialog-actions">
           <button type="button" className="primary" autoFocus onClick={onClose}>

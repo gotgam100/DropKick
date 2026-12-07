@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DOC_TYPE_LABELS, type DocNode } from "../project/model";
+import { Group, Row, Switch } from "../settings/settingsUi";
 
 type Props = {
   format: "pdf" | "docx";
@@ -37,7 +38,7 @@ export function ExportDialog({ format, scriptName, docs, onExport, onClose }: Pr
   return (
     <div className="dialog-backdrop" onMouseDown={onClose}>
       <form
-        className="dialog"
+        className="dialog settings-mac-lite"
         role="dialog"
         aria-label={`${label}로 내보내기`}
         onMouseDown={(e) => e.stopPropagation()}
@@ -51,32 +52,33 @@ export function ExportDialog({ format, scriptName, docs, onExport, onClose }: Pr
         <p className="dialog-hint">
           담을 것을 고르세요. 고른 문서는 원고 뒤에 한 문서씩 새 페이지로 이어 붙습니다.
         </p>
-        <div className="export-list">
-          <label className="export-row">
-            <input type="checkbox" checked={script} onChange={(e) => setScript(e.target.checked)} />
-            <span>{scriptName}</span>
-            <em>원고와 표지</em>
-          </label>
+        <div className="dialog-groups">
+          <Group title="원고">
+            <Row label={scriptName} sub="원고와 표지">
+              <Switch checked={script} onChange={setScript} label={`${scriptName} 담기`} />
+            </Row>
+          </Group>
           {docs.length > 0 && (
-            <>
-              <div className="export-sep">
-                <span>다른 문서</span>
+            <Group
+              title="다른 문서"
+              footer={
                 <button
                   type="button"
-                  className="export-all"
+                  className="settings-link"
                   onClick={() => setPicked(allPicked ? new Set() : new Set(docs.map((d) => d.id)))}
                 >
                   {allPicked ? "모두 해제" : "모두 선택"}
                 </button>
+              }
+            >
+              <div className="dialog-scroll-list">
+                {docs.map((doc) => (
+                  <Row key={doc.id} label={doc.name} sub={doc.type === "structure" ? "3막 구조 (표)" : DOC_TYPE_LABELS[doc.type]}>
+                    <Switch checked={picked.has(doc.id)} onChange={() => toggle(doc.id)} label={`${doc.name} 담기`} />
+                  </Row>
+                ))}
               </div>
-              {docs.map((doc) => (
-                <label key={doc.id} className="export-row">
-                  <input type="checkbox" checked={picked.has(doc.id)} onChange={() => toggle(doc.id)} />
-                  <span>{doc.name}</span>
-                  <em>{doc.type === "structure" ? "3막 구조 (표)" : DOC_TYPE_LABELS[doc.type]}</em>
-                </label>
-              ))}
-            </>
+            </Group>
           )}
         </div>
         <div className="dialog-actions">

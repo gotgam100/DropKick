@@ -792,7 +792,7 @@ function App() {
     if (profile) project.rename(profile.id, newName);
     if (result) {
       setNotice({
-        text: `"${oldName}" → "${newName}": 인물 줄 ${result.characterLines}곳${everywhere ? `, 씬헤딩·지문·대사 ${result.textHits}곳` : ""} 바꿈 (⌘Z로 되돌리기)`,
+        text: `"${oldName}" → "${newName}": 인물 줄 ${result.characterLines}곳${everywhere ? `, 씬헤딩·액션·대사 ${result.textHits}곳` : ""} 바꿈 (⌘Z로 되돌리기)`,
         key: Date.now(),
       });
     }
