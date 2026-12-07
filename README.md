@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <sub>macOS 13+ (Ventura 이상) &nbsp;·&nbsp; Universal (Apple Silicon & Intel) &nbsp;·&nbsp; Apple 공식 공증(Notarized) &nbsp;·&nbsp; MIT License</sub>
+    <sub>macOS 13+ (권장 macOS 14+) &nbsp;·&nbsp; Universal (Apple Silicon & Intel) &nbsp;·&nbsp; Apple 공식 공증(Notarized) &nbsp;·&nbsp; MIT License</sub>
   </p>
 </div>
 
