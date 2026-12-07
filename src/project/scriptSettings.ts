@@ -4,7 +4,9 @@
  *  - sceneStart: 첫 씬의 번호 (기본 1)
  *  - watermark: PDF 모든 쪽에 흐리게 반복해서 찍을 글
  *  - printSections / printSynopsis: PDF·Word로 내보낼 때 막·장 제목, 씬 요약을 원고에 넣을지 (기본은 뺀다)
+ *  - sceneNumbers: 씬 번호 위치. 기본은 왼쪽 여백에만 "1.", "both"면 양쪽에 숫자만 (할리우드 촬영고)
  */
+import type { SceneNumberSide } from "../fountain/fountain";
 import { COVER_FIELDS, type CoverField } from "../titlepage/titlePage";
 
 export type ScriptSettings = {
@@ -13,7 +15,13 @@ export type ScriptSettings = {
   watermark?: string;
   printSections?: boolean;
   printSynopsis?: boolean;
+  sceneNumbers?: SceneNumberSide;
 };
+
+/** 씬 번호 위치 (설정이 없으면 왼쪽만) */
+export function sceneNumberSideOf(settings: ScriptSettings | undefined): SceneNumberSide {
+  return settings?.sceneNumbers === "both" ? "both" : "left";
+}
 
 /** 씬 번호로 쓸 수 있는 가장 큰 수 */
 export const MAX_SCENE_START = 9999;
@@ -35,6 +43,7 @@ export function compactSettings(settings: ScriptSettings): ScriptSettings | unde
   if (watermark) out.watermark = watermark;
   if (settings.printSections === true) out.printSections = true;
   if (settings.printSynopsis === true) out.printSynopsis = true;
+  if (settings.sceneNumbers === "both") out.sceneNumbers = "both";
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -53,6 +62,7 @@ export function parseScriptSettings(value: unknown, validIds: ReadonlySet<string
       watermark: typeof r.watermark === "string" ? r.watermark : undefined,
       printSections: r.printSections === true ? true : undefined,
       printSynopsis: r.printSynopsis === true ? true : undefined,
+      sceneNumbers: r.sceneNumbers === "both" ? "both" : undefined,
     });
     if (settings) result[id] = settings;
   }

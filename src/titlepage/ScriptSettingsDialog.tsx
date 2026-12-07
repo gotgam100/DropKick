@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { loadSettings } from "../settings/settings";
-import { MAX_SCENE_START, sceneStartOf, type ScriptSettings } from "../project/scriptSettings";
+import type { SceneNumberSide } from "../fountain/fountain";
+import { MAX_SCENE_START, sceneNumberSideOf, sceneStartOf, type ScriptSettings } from "../project/scriptSettings";
+import { Group, Popup, Row, Switch } from "../settings/settingsUi";
 import { SettingsPreview } from "./SettingsPreview";
 import { COVER_FIELDS, readTitlePage, writeTitlePage, type CoverField, type TitlePageFields } from "./titlePage";
 
@@ -40,6 +42,7 @@ export function ScriptSettingsDialog({ scriptName, titlePage, settings, onSave, 
   });
   const [off, setOff] = useState<Set<CoverField>>(() => new Set(settings?.coverOff ?? []));
   const [sceneStart, setSceneStart] = useState(String(sceneStartOf(settings)));
+  const [sceneNumbers, setSceneNumbers] = useState<SceneNumberSide>(sceneNumberSideOf(settings));
   const [watermark, setWatermark] = useState(settings?.watermark ?? "");
   const [printSections, setPrintSections] = useState(settings?.printSections === true);
   const [printSynopsis, setPrintSynopsis] = useState(settings?.printSynopsis === true);
@@ -75,6 +78,7 @@ export function ScriptSettingsDialog({ scriptName, titlePage, settings, onSave, 
     onSave(writeTitlePage(fields, titlePage), {
       coverOff: COVER_FIELDS.filter((key) => off.has(key)),
       sceneStart: startNumber,
+      sceneNumbers,
       watermark,
       printSections,
       printSynopsis,
@@ -85,7 +89,7 @@ export function ScriptSettingsDialog({ scriptName, titlePage, settings, onSave, 
   return (
     <div className="dialog-backdrop" onMouseDown={onClose}>
       <form
-        className="dialog script-settings-dialog"
+        className="dialog script-settings-dialog settings-mac-lite"
         role="dialog"
         aria-label="스크립트 설정"
         onMouseDown={(e) => e.stopPropagation()}
@@ -109,77 +113,110 @@ export function ScriptSettingsDialog({ scriptName, titlePage, settings, onSave, 
         </div>
 
         {tab === "cover" ? (
-          <>
-            <p className="dialog-hint">
-              PDF와 Word의 첫 장에 들어갑니다. 켠 항목만 표지에 나오고, 모두 끄면 표지가 없습니다.
-              {coverCount === 0 && <strong className="cover-none"> 지금은 표지가 없습니다.</strong>}
-            </p>
-            {FIELDS.map((field, i) => (
-              <div key={field.key} className={`dialog-field cover-field${off.has(field.key) ? " off" : ""}`}>
-                <label className="cover-toggle" title={off.has(field.key) ? "표지에 넣기" : "표지에서 빼기"}>
-                  <input type="checkbox" checked={!off.has(field.key)} onChange={() => toggle(field.key)} />
-                  <span>{field.label}</span>
-                </label>
-                {field.multiline ? (
-                  <textarea
-                    rows={3}
-                    value={fields[field.key]}
-                    placeholder={field.placeholder}
-                    onChange={(e) => setFields({ ...fields, [field.key]: e.target.value })}
-                  />
-                ) : (
-                  <input
-                    ref={i === 0 ? firstRef : undefined}
-                    value={fields[field.key]}
-                    placeholder={field.placeholder}
-                    onChange={(e) => setFields({ ...fields, [field.key]: e.target.value })}
-                  />
-                )}
+          <div className="script-settings-groups">
+            <Group
+              title="표지 항목"
+              info="PDF와 Word의 첫 장에 들어가요. 켠 항목만 표지에 나오고, 모두 끄면 표지가 없어요."
+              footer={coverCount === 0 ? <span className="cover-none">지금은 표지가 없어요.</span> : undefined}
+            >
+              <div className="cover-card">
+                {FIELDS.map((field, i) => {
+                  const isOff = off.has(field.key);
+                  return (
+                    <Row key={field.key} label={field.label}>
+                      <div className={`cover-field-input${isOff ? " off" : ""}`}>
+                        {field.multiline ? (
+                          <textarea
+                            rows={2}
+                            className="settings-input"
+                            aria-label={field.label}
+                            value={fields[field.key]}
+                            placeholder={field.placeholder}
+                            onChange={(e) => setFields({ ...fields, [field.key]: e.target.value })}
+                          />
+                        ) : (
+                          <input
+                            ref={i === 0 ? firstRef : undefined}
+                            className="settings-input"
+                            aria-label={field.label}
+                            value={fields[field.key]}
+                            placeholder={field.placeholder}
+                            onChange={(e) => setFields({ ...fields, [field.key]: e.target.value })}
+                          />
+                        )}
+                      </div>
+                      <Switch checked={!isOff} onChange={() => toggle(field.key)} label={`표지에 ${field.label} 넣기`} />
+                    </Row>
+                  );
+                })}
               </div>
-            ))}
-          </>
+            </Group>
+          </div>
         ) : (
-          <>
-            <label className="dialog-field">
-              <span className="field-title">씬 번호 시작</span>
-              <input
-                type="number"
-                min={1}
-                max={MAX_SCENE_START}
-                step={1}
-                value={sceneStart}
-                onChange={(e) => setSceneStart(e.target.value)}
-                aria-invalid={!startValid}
+          <div className="script-settings-groups">
+            <Group title="씬 번호">
+              <Row
+                icon="number"
+                tone="blue"
+                label="첫 씬 번호"
+                info="첫 씬이 이 번호로 시작하고 다음 씬부터 하나씩 늘어나요. (예: 10을 넣으면 10, 11, 12…)"
+                below={!startValid ? <span className="cover-none">1 이상의 정수를 넣어 주세요.</span> : undefined}
+              >
+                <input
+                  type="number"
+                  className="settings-input script-scene-start"
+                  aria-label="첫 씬 번호"
+                  min={1}
+                  max={MAX_SCENE_START}
+                  step={1}
+                  value={sceneStart}
+                  onChange={(e) => setSceneStart(e.target.value)}
+                  aria-invalid={!startValid}
+                />
+              </Row>
+              <Row
+                icon="number"
+                tone="blue"
+                label="씬 번호 위치"
+                info="왼쪽만(기본): 왼쪽 여백에만 1. 처럼 점을 붙여 찍어요. 양쪽: 씬헤딩 왼쪽과 오른쪽 여백에 숫자만 찍어요(할리우드 촬영고). 화면과 PDF에 함께 적용돼요."
+              >
+                <Popup
+                  value={sceneNumbers}
+                  options={[
+                    { value: "left", label: "왼쪽만" },
+                    { value: "both", label: "양쪽" },
+                  ]}
+                  onChange={setSceneNumbers}
+                  label="씬 번호 위치"
+                />
+              </Row>
+            </Group>
+            <Group title="PDF">
+              <Row
+                icon="watermark"
+                tone="teal"
+                label="워터마크"
+                info="PDF의 모든 쪽 위에 이 글이 기울어진 글씨로 흐리게(불투명도 10%) 반복해서 찍혀요. 비워 두면 찍지 않아요."
+                below={
+                  <input
+                    className="settings-input script-watermark"
+                    aria-label="워터마크"
+                    value={watermark}
+                    placeholder="예: 홍길동 전용 · 외부 유출 금지"
+                    onChange={(e) => setWatermark(e.target.value)}
+                  />
+                }
               />
-            </label>
-            <p className="dialog-hint">
-              첫 씬이 이 번호로 시작하고 다음 씬부터 하나씩 늘어납니다. (예: 10을 넣으면 10, 11, 12…)
-              {!startValid && <strong className="cover-none"> 1 이상의 정수를 넣어 주세요.</strong>}
-            </p>
-            <label className="dialog-field">
-              <span className="field-title">워터마크</span>
-              <input
-                value={watermark}
-                placeholder="예: 홍길동 전용 · 외부 유출 금지"
-                onChange={(e) => setWatermark(e.target.value)}
-              />
-            </label>
-            <p className="dialog-hint">PDF의 모든 쪽 위에 이 글이 기울어진 글씨로 흐리게(불투명도 10%) 반복해서 찍힙니다. 비워 두면 찍지 않습니다.</p>
-            <div className="dialog-field script-print-field">
-              <span className="field-title">내보낼 때</span>
-              <div className="script-print-checks">
-                <label className="dialog-check">
-                  <input type="checkbox" checked={printSections} onChange={(e) => setPrintSections(e.target.checked)} />
-                  막·시퀀스 제목 넣기
-                </label>
-                <label className="dialog-check">
-                  <input type="checkbox" checked={printSynopsis} onChange={(e) => setPrintSynopsis(e.target.checked)} />
-                  씬 요약 넣기
-                </label>
-              </div>
-            </div>
-            <p className="dialog-hint">끄면(기본) 막·시퀀스·씬 요약은 내보낸 파일에 나오지 않습니다.</p>
-          </>
+            </Group>
+            <Group title="내보낼 때" info="끄면(기본) 막·시퀀스·씬 요약은 PDF·Word에 나오지 않아요.">
+              <Row icon="export" tone="orange" label="막·시퀀스 제목 넣기">
+                <Switch checked={printSections} onChange={setPrintSections} label="막·시퀀스 제목 넣기" />
+              </Row>
+              <Row icon="export" tone="orange" label="씬 요약 넣기">
+                <Switch checked={printSynopsis} onChange={setPrintSynopsis} label="씬 요약 넣기" />
+              </Row>
+            </Group>
+          </div>
         )}
           </div>
           <SettingsPreview tab={tab} fields={fields} off={off} watermark={watermark} print={{ sections: printSections, synopsis: printSynopsis }} />

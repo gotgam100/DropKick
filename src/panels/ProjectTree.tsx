@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatEighths, type SceneSummary, type SectionSummary } from "../analysis/analyze";
+import { phaseOfActTitle } from "../analysis/storyFlow";
 import type { ProjectNode, RevisionMeta } from "../project/model";
 import { daysLeft, trashDocs, type TrashItem } from "../project/trash";
 import { canScope, hiddenIdsFor, scriptDocs, visibleTreeFor } from "../project/scripts";
@@ -56,6 +57,8 @@ type Props = {
   revisions: RevisionMeta[];
   openRevisionId: string | null;
   onOpenRevision: (id: string) => void;
+  /** 수정고 버리기 (수정고 줄 우클릭 "버리기") */
+  onDeleteRevision?: (id: string) => void;
   onNewRevision: () => void;
   /** 휴지통 (사이드바 맨 아래). 지운 문서·폴더·스크립트 */
   trash?: TrashItem[];
@@ -133,6 +136,7 @@ export function ProjectTree(props: Props) {
     onFilterChange,
     onOpenDoc,
     onSelectScene,
+    onDeleteRevision,
     onMoveScene,
     onAddSynopsis,
     notes = [],
@@ -235,7 +239,9 @@ export function ProjectTree(props: Props) {
       return next;
     });
   // 씬을 오른쪽 클릭한 메뉴: 원고에 씬 요약을 만든다
-  const [outlineMenu, setOutlineMenu] = useState<{ x: number; y: number; line: number } | null>(null);
+  const [outlineMenu, setOutlineMenu] = useState<{ x: number; y: number; line: number; synopsis: boolean } | null>(null);
+  // 수정고 줄 우클릭 메뉴 (버리기)
+  const [revisionMenu, setRevisionMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const submenuRef = useRef<HTMLDivElement>(null);
@@ -316,6 +322,17 @@ export function ProjectTree(props: Props) {
       window.removeEventListener("blur", close);
     };
   }, [outlineMenu]);
+
+  useEffect(() => {
+    if (!revisionMenu) return;
+    const close = () => setRevisionMenu(null);
+    window.addEventListener("click", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [revisionMenu]);
 
   // 메뉴 바깥을 누르면 닫는다.
   useEffect(() => {
@@ -618,11 +635,13 @@ export function ProjectTree(props: Props) {
         }
         const level = sec.kind === "act" ? 0 : act ? 1 : 0;
         const closed = folded.has(key);
+        // 이름 있는 막(1막·2막 전반…)은 그 막의 담당색으로
+        const phase = sec.kind === "act" ? phaseOfActTitle(sec.title) : null;
         rows.push(
           <button
             key={`sec-${sec.line}`}
             type="button"
-            className={`tree-row tree-section tree-section-${sec.kind}`}
+            className={`tree-row tree-section tree-section-${sec.kind}${phase ? ` tree-section-phase phase-${phase}` : ""}`}
             style={{ paddingLeft: 4 + depth * 14 + level * OUTLINE_INDENT }}
             aria-expanded={!closed}
             onMouseDown={(e) => e.preventDefault()}
@@ -674,10 +693,9 @@ export function ProjectTree(props: Props) {
             onSelectScene(scene.line);
           }}
           onContextMenu={(e) => {
-            if (!outline || !onAddSynopsis) return;
             e.preventDefault();
             e.stopPropagation();
-            setOutlineMenu({ x: e.clientX, y: e.clientY, line: scene.line });
+            setOutlineMenu({ x: e.clientX, y: e.clientY, line: scene.line, synopsis: Boolean(outline && onAddSynopsis) });
           }}
           title={`${scene.number}. ${scene.heading.replace(/^\s*(?:(?:S\s*#|#)\s*\d+[A-Z]?\.?|\d+[A-Z]?\.)\s*/i, "")}\n길이 ${formatEighths(scene.eighths)}${scene.characters.length ? ` · ${scene.characters.join(", ")}` : ""}`}
         >
@@ -944,6 +962,11 @@ export function ProjectTree(props: Props) {
                     style={{ paddingLeft: 26 }}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => onOpenRevision(r.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (onDeleteRevision) setRevisionMenu({ x: e.clientX, y: e.clientY, id: r.id });
+                    }}
                     title={r.note || r.name}
                   >
                     <span className="tree-name">{r.name}</span>
@@ -1033,13 +1056,20 @@ export function ProjectTree(props: Props) {
             {trashOpen &&
               (trash.length === 0 ? (
                 <div className="tree-empty" style={{ paddingLeft: 40 }}>
-                  버린 문서는 여기에 보관됩니다
+                  버린 문서·수정고는 여기에 보관됩니다
                 </div>
               ) : (
                 [...trash].reverse().map((item) => {
                   const left = daysLeft(item, trashAutoEmptyDays, new Date());
                   const count = trashDocs(item).length;
-                  const kind = item.node.type === "folder" ? `폴더 · 문서 ${count}개` : item.node.type === "script" ? "스크립트" : "문서";
+                  const kind =
+                    item.kind === "revision"
+                      ? "수정고"
+                      : item.node.type === "folder"
+                        ? `폴더 · 문서 ${count}개`
+                        : item.node.type === "script"
+                          ? "스크립트"
+                          : "문서";
                   const when = new Date(item.deletedAt).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
                   return (
                     <button
@@ -1112,8 +1142,32 @@ export function ProjectTree(props: Props) {
           document.body,
         )}
 
+      {revisionMenu &&
+        onDeleteRevision &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="tree-menu"
+            role="menu"
+            style={{ left: revisionMenu.x, top: revisionMenu.y }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="danger"
+              onClick={() => {
+                onDeleteRevision(revisionMenu.id);
+                setRevisionMenu(null);
+              }}
+            >
+              버리기
+            </button>
+          </div>,
+          document.body,
+        )}
+
       {outlineMenu &&
-        onAddSynopsis &&
         typeof document !== "undefined" &&
         createPortal(
           <div
@@ -1126,12 +1180,24 @@ export function ProjectTree(props: Props) {
               type="button"
               role="menuitem"
               onClick={() => {
-                onAddSynopsis(outlineMenu.line);
+                onSelectScene(outlineMenu.line);
                 setOutlineMenu(null);
               }}
             >
-              + 요약
+              해당 씬으로 이동
             </button>
+            {onAddSynopsis && outlineMenu.synopsis && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onAddSynopsis(outlineMenu.line);
+                  setOutlineMenu(null);
+                }}
+              >
+                + 요약
+              </button>
+            )}
           </div>,
           document.body,
         )}

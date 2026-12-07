@@ -53,9 +53,10 @@ import { buildExtraSection, type ExtraSection } from "../export/extras";
 import { DEFAULT_CHARACTER_PRESET, formatPresetText, loadPresets, type DocPreset } from "./presets";
 import { samePosition } from "./viewPositions";
 import { loadSettings } from "../settings/settings";
-import { expiredTrash, makeTrashItem, restoreTrashItem, trashDocs, type TrashItem } from "./trash";
+import { defaultProjectFolder, joinFolder } from "./projectFolder";
+import { expiredTrash, makeRevisionTrashItem, makeTrashItem, restoreTrashItem, trashDocs, type TrashItem } from "./trash";
 import { createDefaultStructureBoard, serializeStructureBoard } from "../structure/structureModel";
-import { compactSettings, sceneStartOf, type ScriptSettings } from "./scriptSettings";
+import { compactSettings, sceneNumberSideOf, sceneStartOf, type ScriptSettings } from "./scriptSettings";
 import { applyCoverToggles } from "../titlepage/titlePage";
 import { clearScope, inheritedScope, mergeNotes, notesOfScript, revisionsOfScript, scriptDocs, setNodeScope, visibleTreeFor } from "./scripts";
 import {
@@ -292,7 +293,10 @@ async function finishOverwrite(path: string, aside: string, saved: boolean) {
 }
 
 async function chooseNewProjectPath(name: string, currentPath: string | null): Promise<{ path: string; aside?: string } | null> {
-  const chosen = await save({ title: "프로젝트 저장", defaultPath: `${name}${PROJECT_EXTENSION}` });
+  const chosen = await save({
+    title: "프로젝트 저장",
+    defaultPath: joinFolder(await defaultProjectFolder(), `${name}${PROJECT_EXTENSION}`),
+  });
   if (!chosen) return null;
   const path = chosen.endsWith(PROJECT_EXTENSION) ? chosen : `${chosen}${PROJECT_EXTENSION}`;
   if ((await tauriFs.kind(path)) === "none") return { path };
@@ -620,6 +624,7 @@ export function useProject(
       multiple: false,
       directory: false,
       title: "프로젝트 열기",
+      defaultPath: (await defaultProjectFolder()) || undefined,
       filters: [{ name: "DropKick 프로젝트", extensions: ["dropkick", "json"] }],
     });
     if (typeof chosen !== "string") return;
@@ -1215,6 +1220,19 @@ export function useProject(
       const trash = current.manifest.trash ?? [];
       const item = trash.find((t) => t.node.id === id);
       if (!item) return;
+      // 수정고 하나: 트리는 그대로 두고 수정고 목록에 다시 넣는다 (만든 순서대로)
+      if (item.kind === "revision") {
+        const revisions = [...(current.manifest.revisions ?? []), ...(item.revisions ?? [])].sort((a, b) =>
+          a.createdAt.localeCompare(b.createdAt),
+        );
+        sessionRef.current = {
+          ...current,
+          manifest: { ...current.manifest, revisions, trash: trash.length > 1 ? trash.filter((t) => t !== item) : undefined },
+          treeChanged: true,
+        };
+        refresh();
+        return;
+      }
       // 아직 저장하기 전에 지운 문서는 파일이 그대로 있으므로, 원래 파일을 다시 쓰고 "저장할 때 지울 목록"에서 뺀다.
       const pending = new Map(current.deleted.map((d) => [d.id, d]));
       const withFiles = (n: ProjectNode): ProjectNode =>
@@ -1243,7 +1261,7 @@ export function useProject(
       );
       if (node.type !== "folder" && node.type !== "divider" && node.type !== "script") setActiveDocId(node.id);
     },
-    [updateTree],
+    [refresh, updateTree],
   );
 
   /** 휴지통 항목을 영구히 지운다. 스크립트와 함께 담아 둔 수정고 폴더는 이때 맥 휴지통으로 보낸다. */
@@ -1526,23 +1544,18 @@ export function useProject(
   );
 
   /** 고 지우기: 목록에서 빼고 폴더는 휴지통으로 */
+  /** 수정고 버리기: 앱 휴지통으로 옮긴다. (수정고 폴더는 휴지통을 비울 때 맥 휴지통으로 간다) */
   const deleteRevision = useCallback(
     async (meta: RevisionMeta): Promise<boolean> => {
-      if (!(await ask(`"${meta.name}"을(를) 지울까요?\n보관한 내용은 휴지통으로 옮겨집니다.`, "지우기"))) return false;
-      memoryRevisions.current.delete(meta.id);
-      const path = sessionRef.current.path;
-      if (isTauri() && path) {
-        try {
-          await tauriFs.trash(joinPath(path, meta.dir));
-        } catch (error) {
-          await showError("고를 지우지 못했습니다.", error);
-          return false;
-        }
-      }
       const current = sessionRef.current;
+      const revisions = (current.manifest.revisions ?? []).filter((r) => r.id !== meta.id);
       sessionRef.current = {
         ...current,
-        manifest: { ...current.manifest, revisions: (current.manifest.revisions ?? []).filter((r) => r.id !== meta.id) },
+        manifest: {
+          ...current.manifest,
+          revisions: revisions.length > 0 ? revisions : undefined,
+          trash: [...(current.manifest.trash ?? []), makeRevisionTrashItem(meta, new Date())],
+        },
         treeChanged: true,
       };
       refresh();
@@ -1561,6 +1574,7 @@ export function useProject(
       lines: doc.lines,
       sceneStart: sceneStartOf(settings),
       printOutline: { sections: settings?.printSections === true, synopsis: settings?.printSynopsis === true },
+      sceneNumbers: sceneNumberSideOf(settings),
     };
   };
 

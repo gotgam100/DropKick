@@ -3,7 +3,8 @@
  * 문서마다 편집 상태(되돌리기 기록 포함)를 따로 기억해서, 문서를 오가도 그대로 남는다.
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import { markdownPreview } from "./markdownPreview";
 import { imeBackspaceGuard } from "./imeGuard";
 import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, redo, undo } from "@codemirror/commands";
@@ -12,7 +13,11 @@ import { koreanSearchPhrases } from "./searchPhrases";
 import { searchPanelDrag } from "./searchPanelDrag";
 import { markdown } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { tags } from "@lezer/highlight";
+import { Tag, styleTags, tags } from "@lezer/highlight";
+
+/** 목록 기호(- * + 1.)만 따로 칠하려고 붙이는 이름표 (기본은 다른 기호와 같은 흐린 색) */
+const listMarkTag = Tag.define();
+const listMarkStyle = { props: [styleTags({ ListMark: listMarkTag })] };
 
 export type TextEditorHandle = {
   undo: () => void;
@@ -25,7 +30,14 @@ type Props = {
   docId: string;
   text: string;
   onChange: (docId: string, text: string) => void;
+  /** 마크다운 기호를 보여 줄지. 끄면 기호를 숨기고 최종 모양으로 보여 준다 (푸터 Markdown 버튼) */
+  showSymbols?: boolean;
 };
+
+/** 기호 숨기기 화면을 켜고 끄는 자리 (문서마다 따로 기억한 상태에도 같은 자리를 쓴다) */
+const previewSlot = new Compartment();
+const previewFor = (showSymbols: boolean): Extension =>
+  showSymbols ? syntaxHighlighting(markdownStyle) : [syntaxHighlighting(finalStyle), markdownPreview];
 
 const textTheme = EditorView.theme({
   "&": { color: "var(--ink)", backgroundColor: "transparent", fontSize: "15px" },
@@ -41,21 +53,34 @@ const textTheme = EditorView.theme({
 });
 
 // 제목(#), 목록, 굵게 등을 보기 좋게
-const markdownStyle = HighlightStyle.define([
+/** 기호를 숨겨도 같은 글자 모양 (제목 크기, 굵게, 기울임, 인용, 링크, 코드) */
+const finalSpecs = [
   { tag: tags.heading1, fontSize: "1.6em", fontWeight: "700" },
   { tag: tags.heading2, fontSize: "1.25em", fontWeight: "700" },
   { tag: tags.heading3, fontSize: "1.1em", fontWeight: "700" },
   { tag: tags.strong, fontWeight: "700" },
   { tag: tags.emphasis, fontStyle: "italic" },
-  { tag: tags.processingInstruction, color: "var(--muted)" },
-  { tag: tags.list, color: "var(--caret)" },
   { tag: tags.quote, color: "var(--muted)" },
   { tag: tags.link, color: "var(--caret)", textDecoration: "underline" },
-  { tag: tags.monospace, fontFamily: "var(--font-script)" },
+  // `코드`: 고정폭 글꼴은 한글 사이 띄어쓰기가 넓어 보여서, 보통 글꼴에 옅은 바탕으로 구분한다
+  {
+    tag: tags.monospace,
+    backgroundColor: "color-mix(in srgb, var(--muted) 14%, transparent)",
+    borderRadius: "4px",
+    padding: "1px 3px",
+  },
+];
+/** 기호를 보일 때: 기호는 흐리게, 목록 기호(- 1.)만 강조색. 목록 글은 보통 글자색 */
+const markdownStyle = HighlightStyle.define([
+  ...finalSpecs,
+  { tag: tags.processingInstruction, color: "var(--muted)" },
+  { tag: listMarkTag, color: "var(--caret)" },
 ]);
+/** 기호를 숨길 때: 기호는 숨기고, 점 목록의 • 만 강조색 (번호는 보통 글자색) */
+const finalStyle = HighlightStyle.define(finalSpecs);
 
 export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEditor(
-  { docId, text, onChange },
+  { docId, text, onChange, showSymbols = true },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -64,6 +89,8 @@ export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEdito
   const docIdRef = useRef(docId);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const showSymbolsRef = useRef(showSymbols);
+  showSymbolsRef.current = showSymbols;
 
   const extensions: Extension = [
     imeBackspaceGuard,
@@ -74,8 +101,8 @@ export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEdito
     EditorView.lineWrapping,
     EditorView.contentAttributes.of({ spellcheck: "false", lang: "ko" }),
     placeholder("여기에 쓰세요…"),
-    markdown(),
-    syntaxHighlighting(markdownStyle),
+    markdown({ extensions: [listMarkStyle] }),
+    previewSlot.of(previewFor(showSymbols)),
     keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
     textTheme,
     EditorView.updateListener.of((update) => {
@@ -118,6 +145,8 @@ export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEdito
     statesRef.current.set(docIdRef.current, view.state);
     docIdRef.current = docId;
     view.setState(stateFor(docId, text));
+    // 기억해 둔 상태는 그때의 보기 방식이라, 지금 보기 방식으로 맞춘다
+    view.dispatch({ effects: previewSlot.reconfigure(previewFor(showSymbolsRef.current)) });
     view.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId]);
@@ -130,5 +159,10 @@ export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEdito
     if (current !== text) view.dispatch({ changes: { from: 0, to: current.length, insert: text } });
   }, [docId, text]);
 
-  return <div className="text-editor-host" ref={hostRef} />;
+  // 푸터 Markdown 버튼으로 보기 방식을 바꾸면 지금 문서에 바로 반영한다
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: previewSlot.reconfigure(previewFor(showSymbols)) });
+  }, [showSymbols]);
+
+  return <div className={`text-editor-host${showSymbols ? "" : " md-preview"}`} ref={hostRef} />;
 });

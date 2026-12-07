@@ -78,6 +78,8 @@ export type AppSettings = {
   backupKeepCount: number;
   /** 시작할 때 마지막 작업 프로젝트 자동 열기 */
   openLastProjectOnStart: boolean;
+  /** 새 프로젝트를 저장할 때 처음 열리는 폴더 (빈 글이면 문서 폴더, src/project/projectFolder.ts) */
+  projectFolder: string;
   /** 사이드바 휴지통 자동 비우기 (며칠 지난 항목, 0이면 직접 비울 때까지 보관) */
   trashAutoEmptyDays: TrashAutoEmptyDays;
   /** 문장 스타일별 단축키 (숫자/문자 1자리, 기본 1~7) */
@@ -105,6 +107,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autosaveDelayMs: 3000,
   backupKeepCount: 30,
   openLastProjectOnStart: true,
+  projectFolder: "",
   trashAutoEmptyDays: 30,
   styleShortcuts: DEFAULT_STYLE_SHORTCUTS,
   appShortcuts: DEFAULT_APP_SHORTCUTS,
@@ -170,6 +173,7 @@ export function loadSettings(): AppSettings {
       backupKeepCount,
       openLastProjectOnStart:
         typeof p.openLastProjectOnStart === "boolean" ? p.openLastProjectOnStart : true,
+      projectFolder: typeof p.projectFolder === "string" ? p.projectFolder : "",
       trashAutoEmptyDays:
         p.trashAutoEmptyDays === 0 || p.trashAutoEmptyDays === 7 || p.trashAutoEmptyDays === 30 ? p.trashAutoEmptyDays : 30,
       styleShortcuts,

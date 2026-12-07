@@ -54,6 +54,7 @@ import {
   paneShowing,
   parsePanes,
   revealScript,
+  revealScriptBeside,
   sameTarget,
   scriptPane,
   serializePanes,
@@ -129,7 +130,7 @@ type PresetModalState = {
 };
 
 /** 툴바 오른쪽의 아이콘 버튼 그림 */
-function ToolbarIcon({ kind }: { kind: "settings" | "focus" | "guide" | "split" | "stats" | "sidebar" }) {
+function ToolbarIcon({ kind }: { kind: "settings" | "focus" | "guide" | "split" | "stats" | "sidebar" | "template" }) {
   return (
     <svg
       className="toolbar-icon"
@@ -166,6 +167,12 @@ function ToolbarIcon({ kind }: { kind: "settings" | "focus" | "guide" | "split" 
         <>
           <rect x="2" y="3" width="12" height="10" rx="1.5" />
           <path d="M8 3v10" />
+        </>
+      )}
+      {kind === "template" && (
+        <>
+          <path d="M3.5 2h6l3 3v9h-9z" />
+          <path d="M9.5 2v3h3M5.5 6h2M5.5 8.5h5M5.5 11h3.5" />
         </>
       )}
       {kind === "stats" && <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />}
@@ -269,6 +276,8 @@ function App() {
     editorRef.current?.setFountainMode(!fountainOn);
     setFountainOn(!fountainOn);
   };
+  // Markdown 보기: 일반 문서에서 마크다운 기호를 보여 줄지 (끄면 기호를 숨긴 최종 모양)
+  const [markdownOn, setMarkdownOn] = useState(true);
   // 활성 스크립트에서 보이는 문서들 (공통 + 이 스크립트 전용). 스크립트 문서는 뺀다.
   const visibleTree = useMemo(() => visibleTreeFor(project.tree, mainScriptId).tree, [project.tree, mainScriptId]);
   const visibleDocs = useMemo(() => visibleDocsFor(project.tree, mainScriptId), [project.tree, mainScriptId]);
@@ -324,6 +333,7 @@ function App() {
   const showStats = paneShowing(paneState, { kind: "stats" }) !== null;
   // 푸터에 보이는 장소 수: "실내. 장소명"까지 같으면 같은 장소
   const placeCount = useMemo(() => countPlaces(analysis.scenes), [analysis.scenes]);
+
   // 보기 메뉴의 ✓(사이드바, 통계)를 지금 화면 상태에 맞춘다
   useEffect(() => {
     if (isTauri()) invoke("set_view_menu_checks", { sidebar: showSidebar, stats: showStats }).catch(() => {});
@@ -476,6 +486,18 @@ function App() {
       applyPanes(
         revealScript(paneRef.current, (t) => t.kind === "doc" && findNode(treeRef.current, t.id)?.type === "structure"),
       );
+      if (alreadyVisible) editorRef.current?.goToLine(line);
+    },
+    [applyPanes, setPresetModal],
+  );
+
+  /** 통계(`from` 화면)에서 씬을 눌렀을 때: 통계는 그대로 두고 다른 화면의 원고에서 그 줄로 간다 */
+  const goToLineBeside = useCallback(
+    (from: PaneIndex, line: number) => {
+      setPresetModal(null);
+      const alreadyVisible = scriptPane(paneRef.current) !== null;
+      if (!alreadyVisible) pendingLineRef.current = line;
+      applyPanes(revealScriptBeside(paneRef.current, from));
       if (alreadyVisible) editorRef.current?.goToLine(line);
     },
     [applyPanes, setPresetModal],
@@ -1009,14 +1031,14 @@ function App() {
     }
     if (shown.kind === "trash") {
       const item = project.trash.find((t) => t.node.id === shown.id);
-      return item ? <TrashView key={item.node.id} item={item} /> : null;
+      return item ? <TrashView key={item.node.id} item={item} loadRevision={project.loadRevision} /> : null;
     }
     if (shown.kind === "stats") {
       return (
         <StatsPanel
           analysis={analysis}
           currentSceneLine={currentScene?.line ?? null}
-          onSelectScene={goToLine}
+          onSelectScene={(line) => goToLineBeside(index, line)}
           onSelectCharacter={findCharacter}
           hasProfile={(name) => characterDocs.has(characterKey(name))}
           onOpenProfile={openProfile}
@@ -1034,6 +1056,7 @@ function App() {
         <StructureBoardView
           text={text}
           scenes={analysis.scenes}
+          sections={analysis.sections}
           totalPages={analysis.pages}
           runtimeMinutes={analysis.runtimeMinutes}
           onChange={(nextText) => project.setDocText(doc.id, nextText)}
@@ -1073,7 +1096,7 @@ function App() {
           </div>
         )}
         <article className="text-page" style={docZoomStyle(index)}>
-          <TextEditor ref={textRefs[index]} docId={doc.id} text={text} onChange={project.setDocText} />
+          <TextEditor ref={textRefs[index]} docId={doc.id} text={text} onChange={project.setDocText} showSymbols={markdownOn} />
         </article>
       </main>
     );
@@ -1081,7 +1104,7 @@ function App() {
 
   return (
     <div
-      className={`app${focusMode ? " focus-mode" : ""}${!settings.showSceneNumbers ? " hide-scene-numbers" : ""}${!settings.highlightCurrentLine ? " hide-current-line" : ""}${!settings.showWritingHints ? " hide-writing-hints" : ""}`}
+      className={`app${focusMode ? " focus-mode" : ""}${!settings.showSceneNumbers ? " hide-scene-numbers" : ""}${project.scriptSettings?.sceneNumbers !== "both" ? " scene-numbers-left" : ""}${!settings.highlightCurrentLine ? " hide-current-line" : ""}${!settings.showWritingHints ? " hide-writing-hints" : ""}`}
     >
       <header className="titlebar" data-tauri-drag-region>
         <span className="titlebar-path" title={project.path ?? "아직 저장하지 않았습니다"}>
@@ -1118,9 +1141,10 @@ function App() {
           </button>
           <button
             type="button"
-            className={presetMenuPos ? "style-button active" : "style-button"}
+            className={presetMenuPos ? "style-button icon-button active" : "style-button icon-button"}
             aria-expanded={Boolean(presetMenuPos)}
-            title="문서 양식 (기본 양식 및 추가한 양식 선택)"
+            aria-label="문서 양식"
+            title="문서 양식 (양식을 골라 새 문서 만들기)"
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               if (presetMenuPos) {
@@ -1131,7 +1155,7 @@ function App() {
               }
             }}
           >
-            <span className="style-name">문서 양식 <span className="menu-caret">▼</span></span>
+            <ToolbarIcon kind="template" />
           </button>
         </div>
 
@@ -1144,12 +1168,7 @@ function App() {
               </button>
             </span>
           ) : openRevision ? (
-            <span className="stylebar-doc">
-              수정고 · {openRevision.name}
-              <button type="button" className="style-button" onClick={() => openTarget({ kind: "script" })}>
-                ← {scriptName}
-              </button>
-            </span>
+            <span className="stylebar-doc">수정고 · {openRevision.name}</span>
           ) : focusedShown.kind === "stats" ? (
             <span className="stylebar-doc">통계</span>
           ) : isScript ? (
@@ -1191,31 +1210,24 @@ function App() {
               >
                 <ToolbarIcon kind="focus" />
               </button>,
-              <button
-                key="guide"
-                type="button"
-                className="style-button icon-button"
-                aria-label="시나리오 작성 가이드"
-                title={`시나리오 작성 가이드 (${formatCombo(settings.appShortcuts.openGuide)})`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={handleOpenGuide}
-              >
-                <ToolbarIcon kind="guide" />
-              </button>,
             )
           ) : (
-            <span className="stylebar-doc">
-              {focusedDocNode ? `${DOC_TYPE_LABELS[focusedDocNode.type]} · ${focusedDocNode.name}` : ""}
-              {!isStructure && !split && (
-                <button type="button" className="style-button" onClick={() => openTarget({ kind: "script" })}>
-                  ← {scriptName}
-                </button>
-              )}
-            </span>
+            <span className="stylebar-doc">{focusedDocNode?.name ?? ""}</span>
           )}
         </div>
 
         <div className="toolbar-right">
+          {/* 작성 가이드: 원고가 아닌 화면에서도 열 수 있게 오른쪽에 둔다 */}
+          <button
+            type="button"
+            className="style-button icon-button"
+            aria-label="시나리오 작성 가이드"
+            title={`시나리오 작성 가이드 (${formatCombo(settings.appShortcuts.openGuide)})`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleOpenGuide}
+          >
+            <ToolbarIcon kind="guide" />
+          </button>
           <button
             type="button"
             className={split ? "style-button icon-button active" : "style-button icon-button"}
@@ -1304,6 +1316,14 @@ function App() {
             onOpenRevision={(id) => {
               setPresetModal(null);
               openTarget({ kind: "revision", id });
+            }}
+            onDeleteRevision={async (id) => {
+              const meta = project.revisions.find((r) => r.id === id);
+              if (!meta || !(await project.deleteRevision(meta))) return;
+              // 그 수정고를 보던 화면은 닫는다
+              const s = paneRef.current;
+              const at = s.panes.findIndex((p) => p.kind === "revision" && p.id === id);
+              if (at >= 0) dismissPane(at as PaneIndex);
             }}
             onNewRevision={() => setNewRevisionOpen(true)}
             trash={project.trash}
@@ -1425,6 +1445,21 @@ function App() {
             <span className="status-scene">{focusedDocNode.name}</span>
             <span className="status-spacer" />
             <span>공백 제외 {numberFormat.format(docChars)}자</span>
+            {focusedDocNode.type !== "structure" && (
+              <>
+                <span className="status-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={`status-fountain${markdownOn ? " active" : ""}`}
+                  aria-pressed={markdownOn}
+                  aria-label="Markdown 보기"
+                  title={markdownOn ? "마크다운 기호(# ** - > 등)를 숨기고 완성된 모양으로 보기" : "마크다운 기호 보기"}
+                  onClick={() => setMarkdownOn(!markdownOn)}
+                >
+                  Markdown
+                </button>
+              </>
+            )}
           </>
         ) : (
           <>

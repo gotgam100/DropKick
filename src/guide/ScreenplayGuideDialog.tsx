@@ -229,7 +229,7 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
                   <span className="guide-ko-title">씬 번호</span>
                   <span className="guide-auto-tag">자동</span>
                 </div>
-                <p className="guide-card-desc">씬헤딩 양옆에 자동으로 붙어요.</p>
+                <p className="guide-card-desc">씬헤딩 왼쪽에 자동으로 붙어요.</p>
               </div>
 
               <div
@@ -285,14 +285,7 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
                                 isNumOrange ? "text-orange" : ""
                               }`}
                             >
-                              {line.sceneNum}
-                            </span>
-                            <span
-                              className={`cm-scene-number cm-scene-num-right ${
-                                isNumOrange ? "text-orange" : ""
-                              }`}
-                            >
-                              {line.sceneNum}
+                              {line.sceneNum}.
                             </span>
                           </>
                         )}

@@ -1,13 +1,35 @@
+import { useEffect, useState } from "react";
 import { ScriptPreview } from "../editor/ScriptPreview";
 import { scriptLinesOf } from "../fountain/fountain";
 import { DOC_TYPE_LABELS, type DocNode } from "../project/model";
+import type { RevisionMeta } from "../project/model";
 import { trashDocs, type TrashItem } from "../project/trash";
+import type { RevisionContent } from "../revisions/revisions";
 
 /**
  * 휴지통에 버린 항목을 읽기 전용으로 보여 준다. (고칠 수 없고, 되살리기는 사이드바 우클릭 메뉴에서 한다)
- * 폴더는 안의 문서를 차례로 보여 준다.
+ * 폴더는 안의 문서를 차례로 보여 준다. 수정고는 보관한 원고를 보여 준다.
  */
-export function TrashView({ item }: { item: TrashItem }) {
+export function TrashView({
+  item,
+  loadRevision,
+}: {
+  item: TrashItem;
+  loadRevision?: (meta: RevisionMeta) => Promise<RevisionContent | null>;
+}) {
+  const revision = item.kind === "revision" ? item.revisions?.[0] : undefined;
+  const [revisionScript, setRevisionScript] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!revision || !loadRevision) return;
+    let alive = true;
+    setRevisionScript(undefined);
+    loadRevision(revision).then((c) => {
+      if (alive) setRevisionScript(c ? c.script : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [revision, loadRevision]);
   const docs = trashDocs(item);
   const when = new Date(item.deletedAt).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
   const single = item.node.type !== "folder" ? docs[0] : null;
@@ -16,11 +38,22 @@ export function TrashView({ item }: { item: TrashItem }) {
     <main className="trash-view">
       <div className="trash-view-bar">
         <strong>휴지통</strong>
-        <span className="trash-view-name">{item.node.name}</span>
+        <span className="trash-view-name">
+          {revision ? "수정고 · " : ""}
+          {item.node.name}
+        </span>
         <span className="muted">{when}에 버림 · 읽기 전용</span>
         <span className="trash-view-hint">되살리려면 사이드바 휴지통에서 우클릭 → 되살리기</span>
       </div>
-      {single && single.type === "script" ? (
+      {revision ? (
+        <div className="desk trash-view-desk">
+          {revisionScript ? (
+            <ScriptPreview lines={scriptLinesOf(revisionScript).lines} />
+          ) : (
+            <p className="panel-empty">{revisionScript === null ? "수정고 내용을 읽지 못했습니다." : "불러오는 중…"}</p>
+          )}
+        </div>
+      ) : single && single.type === "script" ? (
         <div className="desk trash-view-desk">
           <ScriptPreview lines={scriptLinesOf(item.texts[single.id] ?? "").lines} />
         </div>

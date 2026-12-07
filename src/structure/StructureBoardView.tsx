@@ -1,77 +1,161 @@
 /**
- * 3막 구조 보드 화면 (블레이크 스나이더 '세이브 더 캣' 15단계 기준 · 세로 3기둥 칸반 보드형)
- * - 1막 | 2막 | 3막 세로 3기둥 + 오른쪽 원고 씬 서랍
- * - 각 카드 명칭은 기본값이 있으며 클릭해 커스텀 명칭으로 바로 수정 가능
- * - 각 막마다 카드를 자유롭게 추가·삭제할 수 있으며, 상단에서 3막 구조를 기본값으로 초기화 가능
- * - 각 카드의 시놉시스 입력칸은 3줄 높이로 고정되며, 3줄이 넘어가면 스크롤바(슬라이드바)로 확인
- * - 원고 씬 서랍에서 씬을 클릭해 여러 개 선택한 뒤 한꺼번에 카드로 드래그해 옮길 수 있음
- * - 카드에 배치된 씬은 끌어서 카드 내 순서를 바꿀 수 있고, ⌘(커맨드)를 누른 채 다른 카드로 끌면 복제됨
+ * 3막 구조 화면 (블레이크 스나이더 '세이브 더 캣' 15단계 기준)
+ * - 원고의 씬을 순서대로 세로로 늘어놓고, 원고의 막(#) 줄(1막·2막 전반·2막 후반·3막)로 묶는다.
+ * - 막 머리줄에 그 막의 아직 놓지 않은 비트가 붙어 있다. 끌어서 씬 옆에 놓으면 비트 막대가 된다.
+ * - 막대 위·아래 끝을 끌면 구간이 늘고 줄며, 가운데를 끌면 통째로 옮긴다. 겹치는 비트는 옆 줄에 놓인다.
+ * - 막대를 누르면 오른쪽에 그 비트의 설명과 메모(시놉시스)가 열린다.
+ * 끌기는 포인터 이벤트로 직접 한다 (맥 앱은 HTML 끌어 놓기가 동작하지 않는다).
  */
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { formatEighths, type SceneSummary } from "../analysis/analyze";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { type SceneSummary, type SectionSummary } from "../analysis/analyze";
+import { PHASE_LABEL, namedActPhases, type StoryPhase } from "../analysis/storyFlow";
 import {
-  ACT_META,
+  SAVE_THE_CAT_BEATS,
+  beatPhaseOf,
+  beatRangeIndex,
   cleanSceneHeading,
   createCustomBeatCard,
   createDefaultStructureBoard,
-  makeSceneRef,
+  fitChipCount,
+  layoutBeats,
   parseStructureBoard,
-  resolveSceneRef,
+  placeBeat,
+  claimBeatSide,
+  beatLayoutAllowed,
   serializeStructureBoard,
-  type AssignedSceneRef,
+  unplaceBeat,
   type BeatCardState,
+  type LaneItem,
   type StructureBoardData,
 } from "./structureModel";
+import { BEAT_EXAMPLES, EXAMPLE_FILMS, PHASE_GUIDES } from "./beatExamples";
 
 type Props = {
   text: string;
   scenes: SceneSummary[];
+  /** 원고의 막·장 줄 (씬을 막으로 묶는 데 쓴다) */
+  sections: SectionSummary[];
   totalPages: number;
   runtimeMinutes: number;
   onChange: (nextText: string) => void;
   onSelectScene: (line: number) => void;
 };
 
-type DragSceneState = {
-  scenes: SceneSummary[];
-  fromBeatId?: string;
-  refKey?: string;
+const PHASES: StoryPhase[] = ["act-1", "act-2a", "act-2b", "act-3"];
+/** 막 머리줄의 가장 낮은 높이 (남은 비트가 많으면 여러 줄로 늘어난다) */
+const HEAD_H = 36;
+/** 머리줄 비트 칩 사이 간격 (panels.css .beat-head-chips gap) */
+const CHIP_GAP = 4;
+const ROW_H = 32;
+/** 안에 얹힌 비트와 바깥 막대 가장자리 사이 */
+const NEST_INSET = 6;
+/** 안에 얹힌 비트와 바깥 막대 위·아래 사이 */
+const NEST_GAP_Y = 4;
+/** 바깥 막대 이름 한 줄 높이 (같은 씬에서 시작한 안쪽 막대는 이만큼 아래에서 시작) */
+const BAR_TITLE_H = 21;
+const DRAG_START_PX = 6;
+
+type Row =
+  | {
+      kind: "head";
+      key: string;
+      phase: StoryPhase | null;
+      top: number;
+      scenes: number;
+      eighths: number;
+      chips: BeatCardState[];
+    }
+  | {
+      kind: "scene";
+      scene: SceneSummary;
+      index: number;
+      phase: StoryPhase | null;
+      top: number;
+    }
+  | { kind: "empty"; phase: StoryPhase; top: number };
+
+type Press =
+  | { kind: "place"; beatId: string; x: number; y: number }
+  | {
+      kind: "move";
+      beatId: string;
+      range: [number, number];
+      grab: number;
+      x: number;
+      y: number;
+    }
+  | {
+      kind: "resize";
+      beatId: string;
+      edge: "start" | "end";
+      range: [number, number];
+      x: number;
+      y: number;
+    };
+
+type Drag = {
+  press: Press;
   x: number;
   y: number;
-  overBeatId: string | null;
-  overChipKey: string | null;
-  overChipSide: "before" | "after" | null;
-  copyMode: boolean;
+  /** 손가락 아래 씬 (순서 번호) */
+  over: number | null;
+  /** 옮기거나 늘리는 중인 구간 */
+  preview: [number, number] | null;
+  /** 다른 막대 안에 얹힐 때 들어갈 쪽 (손가락이 비트 칸의 왼쪽 반이면 왼쪽). 놓기·옮기기만 */
+  side: "left" | "right" | null;
+  /** 여기에 놓으면 비트 칸이 반쪽보다 작아져서 놓을 수 없음 */
+  blocked: boolean;
 };
 
-/** 시놉시스 칸: 비어 있으면 한 줄, 글이 늘면 그만큼 커진다 (최대 높이는 CSS max-height). */
+/** 씬 쪽 수: 반올림한 정수, 내용이 있으면 1쪽 이상 */
+function pageCount(eighths: number): number {
+  return eighths > 0 ? Math.max(1, Math.round(eighths / 8)) : 0;
+}
+
+/** 메모 칸: 글이 늘면 그만큼 커진다 (최대 높이는 CSS max-height) */
 function growToFit(el: HTMLTextAreaElement | null) {
   if (!el) return;
   el.style.height = "auto";
   el.style.height = `${el.scrollHeight + 2}px`;
-  // 최대 높이(160px)에 닿기 전에는 스크롤 막대를 보이지 않는다
-  el.style.overflowY = el.scrollHeight + 2 > 160 ? "auto" : "hidden";
+  el.style.overflowY = el.scrollHeight + 2 > 220 ? "auto" : "hidden";
 }
 
-export function StructureBoardView({
-  text,
-  scenes,
-  runtimeMinutes,
-  onChange,
-  onSelectScene,
-}: Props) {
+const defOf = (id: string) => SAVE_THE_CAT_BEATS.find((d) => d.id === id);
+
+export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onChange, onSelectScene }: Props) {
   const board = useMemo(() => parseStructureBoard(text), [text]);
   const validScenes = useMemo(() => scenes.filter((s) => s.number > 0), [scenes]);
-  const [drawerFilter, setDrawerFilter] = useState<"unassigned" | "all">("unassigned");
-  const [selectedSceneNums, setSelectedSceneNums] = useState<number[]>([]);
-  const [lastClickedNum, setLastClickedNum] = useState<number | null>(null);
+  const updateBoard = (updater: (prev: StructureBoardData) => StructureBoardData) =>
+    onChange(serializeStructureBoard(updater(board)));
+
+  const [selectedId, setSelectedIdState] = useState<string | null>(null);
+  /** 위 색 막대에서 고른 막 구간 (설명 칸에 막 설명). 비트를 고르면 풀린다 */
+  const [selectedPhase, setSelectedPhase] = useState<StoryPhase | null>(null);
+  const setSelectedId = (id: string | null) => {
+    setSelectedIdState(id);
+    if (id) setSelectedPhase(null);
+  };
+  const [listScroll, setListScroll] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
-  // 초기화처럼 자주 쓰지 않는 일은 "⋯" 메뉴 안에 둔다 (실수로 누르지 않게)
   const [moreOpen, setMoreOpen] = useState(false);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const lanesRef = useRef<HTMLDivElement>(null);
+  /** 막 머리줄마다 실제 높이 (남은 비트가 여러 줄로 놓이면 높아진다) */
+  const [headHeights, setHeadHeights] = useState<Record<string, number>>({});
+  /** 막 머리줄마다 한 줄에 보이는 비트 칩 수 (넘치는 칩은 "+N"으로 접는다). 없으면 전부 */
+  const [chipFit, setChipFit] = useState<Record<string, number>>({});
+  /** "+N"을 눌러 펼친 막 머리줄 */
+  const [moreHead, setMoreHead] = useState<string | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const [focusTitle, setFocusTitle] = useState(false);
+
+  // ⋯ 메뉴는 바깥을 누르거나 Esc로 닫는다
   useEffect(() => {
     if (!moreOpen) return;
     const close = (e: MouseEvent) => {
-      if (!(e.target as Element | null)?.closest?.(".structure-more")) setMoreOpen(false);
+      const el = e.target as Element | null;
+      if (!el?.closest?.(".structure-more")) setMoreOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMoreOpen(false);
@@ -83,677 +167,447 @@ export function StructureBoardView({
       window.removeEventListener("keydown", onKey);
     };
   }, [moreOpen]);
-  const [newlyAddedBeatId, setNewlyAddedBeatId] = useState<string | null>(null);
-  const [drag, setDrag] = useState<DragSceneState | null>(null);
 
-  const pressRef = useRef<{
-    scene: SceneSummary;
-    dragScenes: SceneSummary[];
-    fromBeatId?: string;
-    refKey?: string;
-    shiftKey: boolean;
-    metaKey: boolean;
-    x: number;
-    y: number;
-    moved: boolean;
-  } | null>(null);
-
-  const titleInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
-
-  const updateBoard = (updater: (prev: StructureBoardData) => StructureBoardData) => {
-    const next = updater(board);
-    onChange(serializeStructureBoard(next));
-  };
-
-  // 새로 추가된 카드가 있으면 제목 입력칸에 포커스 및 전체 선택
+  // 펼친 "+N" 목록도 바깥을 누르거나 Esc로 닫는다
   useEffect(() => {
-    if (!newlyAddedBeatId) return;
-    const el = titleInputRefs.current.get(newlyAddedBeatId);
-    if (el) {
-      el.focus();
-      el.select();
-    }
-    setNewlyAddedBeatId(null);
-  }, [newlyAddedBeatId, board.beats]);
+    if (!moreHead) return;
+    const close = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (!el?.closest?.(".beat-more-chips")) setMoreHead(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreHead(null);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [moreHead]);
 
-  // 각 비트에 배치된 씬들을 실제 원고 씬과 연결
-  const resolvedByBeat = useMemo(() => {
-    const map = new Map<
-      string,
-      Array<{ ref: AssignedSceneRef; scene: SceneSummary | null }>
-    >();
-    for (const beat of board.beats) {
-      map.set(
-        beat.id,
-        beat.scenes.map((ref) => ({
-          ref,
-          scene: resolveSceneRef(ref, validScenes),
-        })),
-      );
+  useEffect(() => {
+    if (!focusTitle) return;
+    titleRef.current?.focus();
+    titleRef.current?.select();
+    setFocusTitle(false);
+  }, [focusTitle]);
+
+  // 씬마다 막 (원고의 # 1막·2막 전반… 줄)
+  const scenePhase = useMemo(() => {
+    const all = namedActPhases({ scenes, sections });
+    const byLine = new Map<number, StoryPhase | null>();
+    scenes.forEach((s, i) => byLine.set(s.line, all ? all[i] : null));
+    return validScenes.map((s) => byLine.get(s.line) ?? null);
+  }, [scenes, sections, validScenes]);
+
+  const phaseOfBeat = useMemo(() => {
+    const map = new Map<string, StoryPhase>();
+    for (const b of board.beats) map.set(b.id, beatPhaseOf(board, b));
+    return map;
+  }, [board]);
+
+  // 놓은 비트의 구간
+  const ranges = useMemo(() => {
+    const map = new Map<string, [number, number]>();
+    for (const b of board.beats) {
+      const r = beatRangeIndex(b, validScenes);
+      if (r) map.set(b.id, r);
     }
     return map;
   }, [board.beats, validScenes]);
 
-  // 어떤 씬이 어느 비트 카드에 등록되어 있는지 추적 (하나의 씬이 여러 카드에 들어갈 수 있음)
-  const sceneToBeatLabels = useMemo(() => {
-    const map = new Map<number, string[]>();
-    for (const beat of board.beats) {
-      const list = resolvedByBeat.get(beat.id) ?? [];
-      const label = beat.title.trim() || beat.defaultTitle;
-      for (const item of list) {
-        if (!item.scene) continue;
-        const arr = map.get(item.scene.number) ?? [];
-        if (!arr.includes(label)) arr.push(label);
-        map.set(item.scene.number, arr);
+  // 세로 줄: 막 머리줄 + 씬 줄. 원고에 없는 막은 끝에 빈 막으로 보여 준다 (그 막의 비트를 놓을 수 있게)
+  const rows = useMemo(() => {
+    const out: Row[] = [];
+    let top = 0;
+    const chipsShown = new Set<StoryPhase>();
+    const unplaced = (phase: StoryPhase) =>
+      board.beats.filter((b) => !ranges.has(b.id) && phaseOfBeat.get(b.id) === phase);
+    const head = (phase: StoryPhase | null, from: number) => {
+      let count = 0;
+      let eighths = 0;
+      for (let i = from; i < validScenes.length && scenePhase[i] === phase; i++) {
+        count++;
+        eighths += validScenes[i].eighths;
       }
+      const chips = phase && !chipsShown.has(phase) ? unplaced(phase) : [];
+      if (phase) chipsShown.add(phase);
+      const key = `${phase ?? "none"}-${from}`;
+      out.push({
+        kind: "head",
+        key,
+        phase,
+        top,
+        scenes: count,
+        eighths,
+        chips,
+      });
+      top += Math.max(HEAD_H, headHeights[key] ?? 0);
+    };
+    validScenes.forEach((scene, i) => {
+      if (i === 0 || scenePhase[i] !== scenePhase[i - 1]) head(scenePhase[i], i);
+      out.push({ kind: "scene", scene, index: i, phase: scenePhase[i], top });
+      top += ROW_H;
+    });
+    for (const phase of PHASES) {
+      if (chipsShown.has(phase)) continue;
+      head(phase, validScenes.length);
+      out.push({ kind: "empty", phase, top });
+      top += ROW_H;
     }
-    return map;
-  }, [board.beats, resolvedByBeat]);
+    return { list: out, height: top };
+  }, [board.beats, ranges, phaseOfBeat, scenePhase, validScenes, headHeights]);
 
-  const assignedSceneNumbers = useMemo(() => new Set(sceneToBeatLabels.keys()), [sceneToBeatLabels]);
+  // 머리줄 높이를 재서 아래 줄 위치에 반영한다 (높이가 바뀔 때만 다시 그린다)
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measured: Record<string, number> = {};
+    el.querySelectorAll<HTMLElement>(".beat-head[data-key]").forEach((h) => {
+      measured[h.dataset.key!] = h.offsetHeight;
+    });
+    const keys = Object.keys(measured);
+    const same = keys.length === Object.keys(headHeights).length && keys.every((k) => headHeights[k] === measured[k]);
+    if (!same) setHeadHeights(measured);
 
-  const drawerScenes = useMemo(
-    () =>
-      drawerFilter === "unassigned"
-        ? validScenes.filter((s) => !assignedSceneNumbers.has(s.number))
-        : validScenes,
-    [assignedSceneNumbers, drawerFilter, validScenes],
-  );
+    // 비트 칩이 두 줄이 되지 않게: 한 줄에 들어가는 만큼만 보이고 나머지는 "+N" (숨긴 재기용 줄로 폭을 잰다)
+    const fit: Record<string, number> = {};
+    el.querySelectorAll<HTMLElement>(".beat-head[data-key]").forEach((h) => {
+      const box = h.querySelector<HTMLElement>(".beat-head-chips");
+      const measure = h.querySelector<HTMLElement>(".beat-chips-measure");
+      if (!box || !measure) return;
+      const items = Array.from(measure.children) as HTMLElement[];
+      const more = items.pop();
+      fit[h.dataset.key!] = fitChipCount(
+        items.map((c) => c.offsetWidth),
+        box.clientWidth,
+        CHIP_GAP,
+        more?.offsetWidth ?? 32,
+      );
+    });
+    const fitKeys = Object.keys(fit);
+    const sameFit = fitKeys.length === Object.keys(chipFit).length && fitKeys.every((k) => chipFit[k] === fit[k]);
+    if (!sameFit) setChipFit(fit);
+  });
 
-  const selectedSet = useMemo(() => new Set(selectedSceneNums), [selectedSceneNums]);
+  // 창 폭이 바뀌면 머리줄 칩이 다시 줄을 바꾸므로 다시 잰다
+  const [, setWidthTick] = useState(0);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setWidthTick((n) => n + 1));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  /**
-   * 씬 배치·순서 변경·다른 카드로 이동·⌘(커맨드) 복제 처리
-   */
-  const handleSceneDrop = (
-    targetBeatId: string,
-    scenesToDrop: SceneSummary[],
-    options?: {
-      fromBeatId?: string;
-      refKey?: string;
-      copyMode?: boolean;
-      targetChipKey?: string | null;
-      targetChipSide?: "before" | "after" | null;
-    },
-  ) => {
-    if (scenesToDrop.length === 0) return;
-    const fromBeatId = options?.fromBeatId;
-    const refKey = options?.refKey;
-    const copyMode = Boolean(options?.copyMode);
-    const targetChipKey = options?.targetChipKey ?? null;
-    const targetChipSide = options?.targetChipSide ?? null;
+  const sceneTop = useMemo(() => {
+    const tops: number[] = [];
+    for (const r of rows.list) if (r.kind === "scene") tops[r.index] = r.top;
+    return tops;
+  }, [rows]);
 
-    // 1. 같은 카드 안에서 드래그한 경우: 순서 변경
-    if (fromBeatId && fromBeatId === targetBeatId && refKey) {
-      if (targetChipKey === refKey) return;
-      updateBoard((prev) => ({
-        ...prev,
-        beats: prev.beats.map((b) => {
-          if (b.id !== targetBeatId) return b;
-          const moving = b.scenes.find((r) => r.key === refKey);
-          if (!moving) return b;
-          const rest = b.scenes.filter((r) => r.key !== refKey);
-          if (targetChipKey) {
-            const targetIdx = rest.findIndex((r) => r.key === targetChipKey);
-            if (targetIdx >= 0) {
-              const insertAt = targetChipSide === "after" ? targetIdx + 1 : targetIdx;
-              const next = [...rest];
-              next.splice(insertAt, 0, moving);
-              return { ...b, scenes: next };
-            }
-          }
-          return { ...b, scenes: [...rest, moving] };
-        }),
-      }));
-      return;
+  // 손가락 높이 → 그 높이의 씬 (머리줄·빈 줄이면 가장 가까운 씬)
+  const sceneAtY = (clientY: number): number | null => {
+    const el = listRef.current;
+    if (!el || validScenes.length === 0) return null;
+    const y = clientY - el.getBoundingClientRect().top + el.scrollTop;
+    let best = 0;
+    let bestDist = Infinity;
+    sceneTop.forEach((top, i) => {
+      const dist = y < top ? top - y : y >= top + ROW_H ? y - (top + ROW_H) + 1 : 0;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+      }
+    });
+    return best;
+  };
+
+  const previewFor = (press: Press, over: number): [number, number] | null => {
+    const last = validScenes.length - 1;
+    if (press.kind === "move") {
+      const len = press.range[1] - press.range[0];
+      const start = Math.max(0, Math.min(last - len, press.range[0] + over - press.grab));
+      return [start, start + len];
     }
-
-    // 2. 다른 카드로 이동하거나(copyMode=false), ⌘를 눌러 다른 카드로 복제(copyMode=true), 또는 서랍에서 추가
-    updateBoard((prev) => ({
-      ...prev,
-      beats: prev.beats.map((b) => {
-        let nextScenes = b.scenes;
-        // ⌘(커맨드)를 누르지 않고 다른 카드로 옮긴 경우에만 원래 카드에서 뺀다
-        if (fromBeatId && !copyMode && fromBeatId === b.id && fromBeatId !== targetBeatId) {
-          const movingNumbers = new Set(scenesToDrop.map((s) => s.number));
-          nextScenes = nextScenes.filter((r) =>
-            refKey ? r.key !== refKey : !movingNumbers.has(r.sceneNumber),
-          );
-        }
-        if (b.id !== targetBeatId) {
-          return nextScenes === b.scenes ? b : { ...b, scenes: nextScenes };
-        }
-
-        // 같은 카드 안에서는 동일 씬 중복만 막고, 다른 카드에 이미 있는 씬이라도 이 카드에 자유롭게 추가 가능
-        const newRefs: AssignedSceneRef[] = [];
-        for (const scene of scenesToDrop) {
-          const alreadyInThisBeat = nextScenes.some((r) => {
-            const resolved = resolveSceneRef(r, validScenes);
-            return resolved
-              ? resolved.number === scene.number
-              : r.sceneNumber === scene.number && r.heading === cleanSceneHeading(scene.heading);
-          });
-          if (!alreadyInThisBeat) {
-            newRefs.push(makeSceneRef(scene));
-          }
-        }
-        if (newRefs.length === 0) return b;
-
-        if (targetChipKey) {
-          const targetIdx = nextScenes.findIndex((r) => r.key === targetChipKey);
-          if (targetIdx >= 0) {
-            const insertAt = targetChipSide === "after" ? targetIdx + 1 : targetIdx;
-            const copy = [...nextScenes];
-            copy.splice(insertAt, 0, ...newRefs);
-            return { ...b, scenes: copy };
-          }
-        }
-        return {
-          ...b,
-          scenes: [...nextScenes, ...newRefs],
-        };
-      }),
-    }));
+    if (press.kind === "resize") {
+      return press.edge === "start"
+        ? [Math.min(over, press.range[1]), press.range[1]]
+        : [press.range[0], Math.max(over, press.range[0])];
+    }
+    return [over, over];
   };
 
-  const removeSceneFromBeat = (beatId: string, refKey: string) => {
-    updateBoard((prev) => ({
-      ...prev,
-      beats: prev.beats.map((b) =>
-        b.id === beatId ? { ...b, scenes: b.scenes.filter((r) => r.key !== refKey) } : b,
-      ),
-    }));
+  /** 손가락이 비트 칸의 왼쪽 반이면 왼쪽, 오른쪽 반이면 오른쪽 (다른 막대 안에 얹힐 때 쓰는 쪽) */
+  const sideAt = (press: Press, clientX: number): "left" | "right" | null => {
+    if (press.kind === "resize") return null;
+    const rect = lanesRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return "right";
+    return clientX < rect.left + rect.width / 2 ? "left" : "right";
   };
 
-  const updateBeatTitle = (beatId: string, title: string) => {
-    updateBoard((prev) => ({
-      ...prev,
-      beats: prev.beats.map((b) => (b.id === beatId ? { ...b, title } : b)),
-    }));
+  /** 놓은 뒤의 판 (구간·쪽 반영) */
+  const dropResult = (
+    prev: StructureBoardData,
+    press: Press,
+    p: [number, number],
+    side: "left" | "right" | null,
+  ): StructureBoardData => {
+    const same = press.kind !== "place" && p[0] === press.range[0] && p[1] === press.range[1];
+    let next = same ? prev : placeBeat(prev, press.beatId, validScenes[p[0]], validScenes[p[1]]);
+    // 다른 막대 안에 얹히면 놓은 쪽(왼쪽 반·오른쪽 반)에 들어간다
+    if (side) next = claimBeatSide(next, placedItems(next), press.beatId, side);
+    return next;
   };
 
-  const updateBeatSynopsis = (beatId: string, synopsis: string) => {
-    updateBoard((prev) => ({
-      ...prev,
-      beats: prev.beats.map((b) => (b.id === beatId ? { ...b, synopsis } : b)),
-    }));
+  /** 판의 놓인 비트들 (씬 순서 번호 구간 + 쪽) */
+  const placedItems = (b: StructureBoardData): LaneItem[] =>
+    b.beats.flatMap((beat) => {
+      const r = beatRangeIndex(beat, validScenes);
+      return r ? [{ id: beat.id, start: r[0], end: r[1], side: beat.side }] : [];
+    });
+
+  // 끌기: 6px 넘게 움직여야 시작한다. 버튼이 떼어진 채 움직이면(탭 보정) 끝낸다.
+  const startPress = (e: ReactPointerEvent, press: Press) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    let current: Drag | null = null;
+    const move = (ev: PointerEvent) => {
+      if ((ev.buttons & 1) === 0) return finish(ev);
+      if (!current && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) < DRAG_START_PX) return;
+      const over = sceneAtY(ev.clientY);
+      const preview = over === null ? null : previewFor(press, over);
+      const side = sideAt(press, ev.clientX);
+      const blocked = preview !== null && !beatLayoutAllowed(placedItems(dropResult(board, press, preview, side)));
+      current = { press, x: ev.clientX, y: ev.clientY, over, preview, side, blocked };
+      setDrag(current);
+    };
+    const finish = (_ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", cancel);
+      setDrag(null);
+      if (!current) {
+        setSelectedId(press.beatId);
+        return;
+      }
+      // 끌기를 마치면 펼쳐 둔 "+N" 목록은 닫는다 (남은 비트가 바뀌어 엉뚱하게 다시 열리지 않게)
+      setMoreHead(null);
+      const p = current.preview;
+      if (!p) return;
+      // 비트 칸이 반쪽보다 작아지는 자리면 놓지 않는다 (원래대로)
+      if (current.blocked) return;
+      const { side } = current;
+      updateBoard((prev) => dropResult(prev, press, p, side));
+      setSelectedId(press.beatId);
+    };
+    const cancel = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", cancel);
+      setDrag(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", cancel);
   };
 
-  const addBeatCardToAct = (act: 1 | 2 | 3) => {
-    const newCard = createCustomBeatCard(act, "새 단계");
+  // 끄는 중에는 새 구간·새 자리를 미리 보여 준다 (칩을 끄는 중이면 놓일 자리에 점선 막대)
+  const bars = useMemo(() => {
+    type BarItem = LaneItem & { beat: BeatCardState; ghost: boolean; side: "left" | "right" };
+    const sideOf = (b: BeatCardState) => (drag?.press.beatId === b.id && drag.side ? drag.side : (b.side ?? "right"));
+    const items: BarItem[] = board.beats
+      .filter((b) => ranges.has(b.id))
+      .map((b) => {
+        const preview =
+          drag?.preview && !drag.blocked && drag.press.beatId === b.id && drag.press.kind !== "place"
+            ? drag.preview
+            : null;
+        const [start, end] = preview ?? ranges.get(b.id)!;
+        return { id: b.id, start, end, beat: b, ghost: false, side: sideOf(b) };
+      });
+    if (drag?.press.kind === "place" && drag.preview && !drag.blocked) {
+      const beat = board.beats.find((b) => b.id === drag.press.beatId);
+      if (beat)
+        items.push({
+          id: beat.id,
+          start: drag.preview[0],
+          end: drag.preview[1],
+          beat,
+          ghost: true,
+          side: sideOf(beat),
+        });
+    }
+    // 끄는 중: 길이가 같은 짝은 고른 쪽의 반대로 비켜 보여 준다 (놓으면 claimBeatSide로 그대로 저장)
+    const dragged = drag?.side && !drag.blocked ? items.find((it) => it.id === drag.press.beatId) : undefined;
+    if (dragged && drag?.side) {
+      const opposite = drag.side === "left" ? "right" : "left";
+      for (const it of items)
+        if (it.id !== dragged.id && it.end - it.start === dragged.end - dragged.start && it.start <= dragged.end && dragged.start <= it.end)
+          it.side = opposite;
+    }
+    // 겹친 막대: 긴 막대가 바깥, 나머지는 그 안 왼쪽·오른쪽 반에 얹는다 (layoutBeats)
+    return { items, layout: layoutBeats(items) };
+  }, [board, ranges, drag]);
+
+  const addBeat = (act: 1 | 2 | 3) => {
+    const card = createCustomBeatCard(act, "새 비트");
     updateBoard((prev) => {
-      const nextBeats = [...prev.beats];
-      let insertIdx = nextBeats.length;
-      for (let i = nextBeats.length - 1; i >= 0; i--) {
-        if (nextBeats[i].act <= act) {
-          insertIdx = i + 1;
+      const beats = [...prev.beats];
+      let at = beats.length;
+      for (let i = beats.length - 1; i >= 0; i--) {
+        if (beats[i].act <= act) {
+          at = i + 1;
           break;
         }
       }
-      if (act === 1 && !nextBeats.some((b) => b.act === 1)) {
-        insertIdx = 0;
-      }
-      nextBeats.splice(insertIdx, 0, newCard);
-      return { ...prev, beats: nextBeats };
+      if (!beats.some((b) => b.act <= act)) at = 0;
+      beats.splice(at, 0, card);
+      return { ...prev, beats };
     });
-    setNewlyAddedBeatId(newCard.id);
+    setSelectedId(card.id);
+    setFocusTitle(true);
+    setMoreOpen(false);
   };
 
-  const deleteBeatCard = (beatId: string) => {
+  const deleteBeat = (id: string) => {
     updateBoard((prev) => ({
       ...prev,
-      beats: prev.beats.filter((b) => b.id !== beatId),
+      beats: prev.beats.filter((b) => b.id !== id),
     }));
+    if (selectedId === id) setSelectedId(null);
   };
 
-  const handleResetStructure = () => {
-    onChange(serializeStructureBoard(createDefaultStructureBoard()));
-    setSelectedSceneNums([]);
-    setConfirmReset(false);
+  const updateBeat = (id: string, patch: Partial<BeatCardState>) =>
+    updateBoard((prev) => ({
+      ...prev,
+      beats: prev.beats.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+    }));
+
+  const selected = board.beats.find((b) => b.id === selectedId) ?? null;
+  const choosePhase = (phase: StoryPhase) => {
+    setSelectedIdState(null);
+    setSelectedPhase((p) => (p === phase ? null : phase));
   };
+  const dropRow = drag?.press.kind === "place" && !drag.blocked ? (drag.preview?.[0] ?? null) : null;
+  /** 놓을 수 없는 자리: 그 구간 씬 줄을 붉게 */
+  const blockedRange = drag?.blocked && drag.preview ? drag.preview : null;
+  const dragBeat = drag ? board.beats.find((b) => b.id === drag.press.beatId) : null;
 
-  // 서랍에서 씬 클릭 시 선택 토글 (Shift 클릭 시 범위 선택)
-  const toggleDrawerSceneSelection = (scene: SceneSummary, shiftKey: boolean) => {
-    if (shiftKey && lastClickedNum !== null) {
-      const idxA = drawerScenes.findIndex((s) => s.number === lastClickedNum);
-      const idxB = drawerScenes.findIndex((s) => s.number === scene.number);
-      if (idxA >= 0 && idxB >= 0) {
-        const [start, end] = idxA < idxB ? [idxA, idxB] : [idxB, idxA];
-        const rangeNums = drawerScenes.slice(start, end + 1).map((s) => s.number);
-        setSelectedSceneNums((prev) => Array.from(new Set([...prev, ...rangeNums])));
-        setLastClickedNum(scene.number);
-        return;
-      }
-    }
-    setSelectedSceneNums((prev) =>
-      prev.includes(scene.number) ? prev.filter((n) => n !== scene.number) : [...prev, scene.number],
-    );
-    setLastClickedNum(scene.number);
-  };
-
-  // ---------- 포인터 기반 씬 드래그 앤 드롭 (순서 변경 & ⌘ 복제 지원) ----------
-
-  const dropTargetAtPoint = (
-    x: number,
-    y: number,
-  ): {
-    overBeatId: string | null;
-    overChipKey: string | null;
-    overChipSide: "before" | "after" | null;
-  } => {
-    const pointEl = document.elementFromPoint(x, y);
-    const beatEl = pointEl?.closest<HTMLElement>("[data-beat-id]");
-    const overBeatId = beatEl?.dataset.beatId ?? null;
-    if (!beatEl || !overBeatId) {
-      return { overBeatId: null, overChipKey: null, overChipSide: null };
-    }
-
-    // 1. 포인터가 씬 칩 바로 위에 있는 경우
-    const directChip = pointEl?.closest<HTMLElement>("[data-chip-key]");
-    if (directChip && directChip.dataset.chipBeatId === overBeatId) {
-      const rect = directChip.getBoundingClientRect();
-      const side: "before" | "after" = x < rect.left + rect.width / 2 ? "before" : "after";
-      return {
-        overBeatId,
-        overChipKey: directChip.dataset.chipKey ?? null,
-        overChipSide: side,
-      };
-    }
-
-    // 2. 카드 안의 씬 영역(.beat-scenes-area) 근처에서 칩 사이 빈 공간에 있는 경우 가장 가까운 칩 계산
-    const chips = Array.from(beatEl.querySelectorAll<HTMLElement>("[data-chip-key]"));
-    if (chips.length > 0) {
-      let bestChip: HTMLElement | null = null;
-      let bestDist = Infinity;
-      for (const chip of chips) {
-        const r = chip.getBoundingClientRect();
-        if (y >= r.top - 8 && y <= r.bottom + 8) {
-          const cx = r.left + r.width / 2;
-          const d = Math.abs(x - cx);
-          if (d < bestDist) {
-            bestDist = d;
-            bestChip = chip;
-          }
-        }
-      }
-      if (bestChip) {
-        const r = bestChip.getBoundingClientRect();
-        const side: "before" | "after" = x < r.left + r.width / 2 ? "before" : "after";
-        return {
-          overBeatId,
-          overChipKey: bestChip.dataset.chipKey ?? null,
-          overChipSide: side,
-        };
-      }
-    }
-
-    return { overBeatId, overChipKey: null, overChipSide: null };
-  };
-
-  const onDrawerScenePointerDown = (e: ReactPointerEvent, scene: SceneSummary) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    window.getSelection()?.removeAllRanges();
-
-    let dragScenes: SceneSummary[];
-    if (selectedSet.has(scene.number)) {
-      dragScenes = validScenes.filter((s) => selectedSet.has(s.number));
-    } else if (selectedSet.size > 0) {
-      const combined = new Set([...selectedSceneNums, scene.number]);
-      dragScenes = validScenes.filter((s) => combined.has(s.number));
-    } else {
-      dragScenes = [scene];
-    }
-
-    pressRef.current = {
-      scene,
-      dragScenes,
-      shiftKey: e.shiftKey,
-      metaKey: e.metaKey,
-      x: e.clientX,
-      y: e.clientY,
-      moved: false,
-    };
-  };
-
-  const onChipPointerDown = (
-    e: ReactPointerEvent,
-    scene: SceneSummary,
-    fromBeatId: string,
-    refKey: string,
-  ) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    window.getSelection()?.removeAllRanges();
-    pressRef.current = {
-      scene,
-      dragScenes: [scene],
-      fromBeatId,
-      refKey,
-      shiftKey: false,
-      metaKey: e.metaKey,
-      x: e.clientX,
-      y: e.clientY,
-      moved: false,
-    };
-  };
-
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const press = pressRef.current;
-      if (!press) return;
-      // 버튼이 눌려 있지 않으면 손 뗌을 놓친 것(트랙패드 탭): 아무것도 옮기지 않고 끝낸다
-      if ((e.buttons & 1) === 0) {
-        pressRef.current = null;
-        setDrag(null);
-        return;
-      }
-      const dist = Math.hypot(e.clientX - press.x, e.clientY - press.y);
-      if (!press.moved && dist < 5) return;
-      press.moved = true;
-      press.metaKey = e.metaKey;
-      window.getSelection()?.removeAllRanges();
-      const target = dropTargetAtPoint(e.clientX, e.clientY);
-      setDrag({
-        scenes: press.dragScenes,
-        fromBeatId: press.fromBeatId,
-        refKey: press.refKey,
-        x: e.clientX,
-        y: e.clientY,
-        overBeatId: target.overBeatId,
-        overChipKey: target.overChipKey,
-        overChipSide: target.overChipSide,
-        copyMode: e.metaKey,
-      });
-    };
-
-    const onUp = (e: PointerEvent) => {
-      const press = pressRef.current;
-      pressRef.current = null;
-      if (!press) return;
-
-      if (press.moved && drag) {
-        if (drag.overBeatId) {
-          handleSceneDrop(drag.overBeatId, drag.scenes, {
-            fromBeatId: drag.fromBeatId,
-            refKey: drag.refKey,
-            copyMode: e.metaKey || drag.copyMode,
-            targetChipKey: drag.overChipKey,
-            targetChipSide: drag.overChipSide,
-          });
-          if (!drag.fromBeatId) {
-            setSelectedSceneNums([]);
-          }
-        }
-        setDrag(null);
-        return;
-      }
-
-      // 드래그하지 않고 클릭한 경우:
-      if (!press.fromBeatId) {
-        // 원고 씬 서랍에서는 클릭 시 스크립트로 이동하지 않고 선택/해제만 수행
-        toggleDrawerSceneSelection(press.scene, press.shiftKey);
-      } else {
-        // 카드 안에 배치된 씬 칩을 클릭한 경우에만 해당 원고 씬으로 이동
-        onSelectScene(press.scene.line);
-      }
-      setDrag(null);
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        pressRef.current = null;
-        setDrag(null);
-      } else if (e.key === "Meta") {
-        if (pressRef.current) pressRef.current.metaKey = true;
-        setDrag((prev) => (prev ? { ...prev, copyMode: true } : null));
-      }
-    };
-
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "Meta") {
-        if (pressRef.current) pressRef.current.metaKey = false;
-        setDrag((prev) => (prev ? { ...prev, copyMode: false } : null));
-      }
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drag, board, validScenes, drawerScenes, selectedSceneNums, lastClickedNum]);
-
-  // 전체 보드에서의 순번(1, 2, 3...) 매핑
-  const beatNumberMap = useMemo(() => {
-    const map = new Map<string, number>();
-    let num = 1;
-    for (const act of [1, 2, 3] as const) {
-      for (const b of board.beats) {
-        if (b.act === act) {
-          map.set(b.id, num++);
-        }
-      }
-    }
-    return map;
-  }, [board.beats]);
-
-  const act2Beats = useMemo(() => board.beats.filter((b) => b.act === 2), [board.beats]);
-
-  const getBeatPhase = (beat: BeatCardState): { phase: "act-1" | "act-2a" | "act-2b" | "act-3"; label: string } => {
-    if (beat.act === 1) return { phase: "act-1", label: "1막" };
-    if (beat.act === 3) return { phase: "act-3", label: "3막" };
-    const midIdx = act2Beats.findIndex((b) => b.id === "midpoint" || b.defaultTitle === "중간점");
-    const cutOff = midIdx >= 0 ? midIdx : Math.floor(act2Beats.length / 2);
-    const myIdx = act2Beats.findIndex((b) => b.id === beat.id);
-    return myIdx > cutOff
-      ? { phase: "act-2b", label: "2막 후반" }
-      : { phase: "act-2a", label: "2막 전반" };
-  };
-
-  const renderBeatCard = (state: BeatCardState) => {
-    const stepNumber = beatNumberMap.get(state.id) ?? 1;
-    const resolvedList = resolvedByBeat.get(state.id) ?? [];
-    const activeScenes = resolvedList.map((r) => r.scene).filter((s): s is SceneSummary => s !== null);
-    const { phase, label: phaseLabel } = getBeatPhase(state);
-
-    const isCustomTitle =
-      state.defaultTitle.trim() !== "" &&
-      state.title.trim() !== "" &&
-      state.title !== state.defaultTitle;
-    const isDropTarget = drag?.overBeatId === state.id;
-
-    // 아직 이 카드에 들어 있지 않은 씬 목록 (다른 카드에 들어 있는 씬도 이 카드에 추가할 수 있음)
-    const registeredNumbers = new Set(activeScenes.map((s) => s.number));
-    const availableToAdd = validScenes.filter((s) => !registeredNumbers.has(s.number));
-
-    return (
-      <section
-        key={state.id}
-        data-beat-id={state.id}
-        className={`beat-card phase-${phase}${isDropTarget ? " drop-over" : ""}`}
-      >
-        <div className="beat-card-head">
-          <span className="beat-number">{stepNumber}.</span>
-          <span className={`beat-phase-badge phase-${phase}`}>{phaseLabel}</span>
-          <input
-            ref={(el) => {
-              if (el) titleInputRefs.current.set(state.id, el);
-              else titleInputRefs.current.delete(state.id);
-            }}
-            type="text"
-            className="beat-title-input"
-            value={state.title}
-            placeholder={state.defaultTitle || "단계 이름"}
-            aria-label={`${stepNumber}번 단계 명칭`}
-            title="클릭해서 카드 명칭을 자유롭게 수정할 수 있습니다"
-            onChange={(e) => updateBeatTitle(state.id, e.target.value)}
-            onBlur={(e) => {
-              if (!e.currentTarget.value.trim()) {
-                updateBeatTitle(state.id, state.defaultTitle || "새 단계");
-              }
-            }}
-          />
-          {isCustomTitle && (
-            <button
-              type="button"
-              className="beat-title-reset"
-              title={`기본 명칭("${state.defaultTitle}")으로 되돌리기`}
-              onClick={() => updateBeatTitle(state.id, state.defaultTitle)}
-            >
-              ↺
-            </button>
-          )}
-          <button
-            type="button"
-            className="beat-card-delete"
-            aria-label="이 카드 삭제"
-            title="이 카드 삭제"
-            onClick={() => deleteBeatCard(state.id)}
-          >
-            ×
-          </button>
-        </div>
-        {state.guide && <p className="beat-guide">{state.guide}</p>}
-
-        {/* 1. 시놉시스 및 구상 */}
-        <div className="beat-card-synopsis-section">
-          <div className="beat-section-label">시놉시스 및 구상</div>
-          <textarea
-            ref={growToFit}
-            className="beat-synopsis"
-            rows={1}
-            value={state.synopsis}
-            placeholder="이 단계의 시놉시스나 구상을 적어보세요."
-            onChange={(e) => {
-              growToFit(e.currentTarget);
-              updateBeatSynopsis(state.id, e.target.value);
-            }}
-          />
-        </div>
-
-        {/* 2. 씬 박스 */}
-        <div className="beat-card-scenes-section">
-          <div className="beat-section-label">
-            <span>씬 박스</span>
-            {activeScenes.length > 0 && (
-              <span className="muted beat-scenes-count">({activeScenes.length}개)</span>
-            )}
-          </div>
-          <div className="beat-scenes-area">
-          {resolvedList.map(({ ref, scene }) => {
-            const isChipDropTarget =
-              drag?.overBeatId === state.id &&
-              drag?.overChipKey === ref.key &&
-              drag?.refKey !== ref.key;
-            const dropClass = isChipDropTarget
-              ? drag?.overChipSide === "after"
-                ? " chip-drop-after"
-                : " chip-drop-before"
-              : "";
-            const isDraggingSelf = drag?.refKey === ref.key && !drag?.copyMode;
-
-            return scene ? (
-              <div
-                key={ref.key}
-                data-chip-key={ref.key}
-                data-chip-beat-id={state.id}
-                className={`beat-scene-chip${dropClass}${isDraggingSelf ? " chip-dragging" : ""}`}
-                onPointerDown={(e) => onChipPointerDown(e, scene, state.id, ref.key)}
-                title={`${scene.number}. ${cleanSceneHeading(scene.heading)} (${scene.page}p)\n• 클릭: 원고의 이 씬으로 이동\n• 드래그: 순서 변경 또는 다른 카드로 이동\n• ⌘(커맨드) + 드래그: 다른 카드에 복제`}
-              >
-                <span className="beat-scene-chip-jump">
-                  <span className="scene-number">{scene.number}.</span>
-                  <span className="beat-scene-chip-name">
-                    {cleanSceneHeading(scene.heading) || "장소 미정"}
-                  </span>
+  const renderHead = (row: Extract<Row, { kind: "head" }>, pinTop?: number) => (
+    <div
+      key={pinTop === undefined ? `h-${row.key}` : `pin-${row.key}`}
+      data-key={pinTop === undefined ? row.key : undefined}
+      className={`beat-head phase-${row.phase ?? "none"}${pinTop === undefined ? "" : " pinned"}${
+        moreHead === row.key ? " more-open" : ""
+      }`}
+      style={{ top: pinTop ?? row.top, minHeight: HEAD_H }}
+    >
+      <span className="beat-head-title">{row.phase ? `# ${PHASE_LABEL[row.phase]}` : "막 미지정"}</span>
+      {row.scenes > 0 && (
+        <span className="beat-head-meta">
+          씬 {row.scenes} 페이지 {pageCount(row.eighths)}
+        </span>
+      )}
+      <span className="beat-head-chips">
+        {(() => {
+          const shown = Math.min(chipFit[row.key] ?? row.chips.length, row.chips.length);
+          const hidden = row.chips.slice(shown);
+          // 이 막 머리줄이 위에 붙어 있으면 붙은 머리줄에서, 아니면 목록의 머리줄에서 펼친다
+          const open = moreHead === row.key && (pinTop !== undefined) === (pinned?.head.key === row.key);
+          return (
+            <>
+              {row.chips.slice(0, shown).map(chip)}
+              {hidden.length > 0 && (
+                <span className="beat-more-chips">
+                  <button
+                    type="button"
+                    className={`beat-chip-more${moreHead === row.key ? " open" : ""}`}
+                    title={hidden.map((b) => b.title).join(", ")}
+                    aria-expanded={moreHead === row.key}
+                    onClick={() => setMoreHead((k) => (k === row.key ? null : row.key))}
+                  >
+                    +{hidden.length}
+                  </button>
+                  {open && !drag && <span className="beat-more-pop">{hidden.map(chip)}</span>}
                 </span>
-                <button
-                  type="button"
-                  className="beat-scene-chip-remove"
-                  aria-label="이 카드에서 씬 빼기"
-                  title="이 카드에서 씬 빼기"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeSceneFromBeat(state.id, ref.key);
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-            ) : (
-              <div
-                key={ref.key}
-                data-chip-key={ref.key}
-                data-chip-beat-id={state.id}
-                className={`beat-scene-chip missing${dropClass}`}
-                title="원고에서 지워졌거나 찾을 수 없는 씬입니다"
-              >
-                <span className="beat-scene-chip-name">
-                  ({ref.sceneNumber}. {ref.heading || "삭제된 씬"})
-                </span>
-                <button
-                  type="button"
-                  className="beat-scene-chip-remove"
-                  aria-label="지우기"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeSceneFromBeat(state.id, ref.key);
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-            );
-          })}
+              )}
+            </>
+          );
+        })()}
+        {row.phase && row.chips.length === 0 && <span className="beat-head-done">비트 모두 놓음 ✓</span>}
+        {pinTop === undefined && (
+          <span className="beat-chips-measure" aria-hidden="true">
+            {row.chips.map((b) => (
+              <span key={b.id} className="beat-chip">
+                <span aria-hidden="true">⠿</span> {b.title}
+                {!defOf(b.id) && <span className="beat-chip-delete">×</span>}
+              </span>
+            ))}
+            <span className="beat-chip-more">+{row.chips.length}</span>
+          </span>
+        )}
+      </span>
+    </div>
+  );
 
-          {availableToAdd.length > 0 ? (
-            <select
-              className="beat-add-scene-select"
-              value=""
-              aria-label={`${state.title || state.defaultTitle}에 씬 추가`}
-              onChange={(e) => {
-                const num = Number(e.currentTarget.value);
-                const found = validScenes.find((s) => s.number === num);
-                if (found) handleSceneDrop(state.id, [found]);
-              }}
-            >
-              <option value="">+ 씬 등록…</option>
-              {availableToAdd.map((s) => (
-                <option key={s.number} value={s.number}>
-                  {s.number}. {cleanSceneHeading(s.heading) || "장소 미정"} ({s.page}p)
-                </option>
-              ))}
-            </select>
-          ) : (
-            resolvedList.length === 0 && (
-              <span className="beat-scene-empty-hint">오른쪽 서랍에서 씬을 끌어다 놓으세요</span>
-            )
-          )}
-          </div>
-        </div>
-      </section>
-    );
-  };
+  // 내려 읽는 동안 지금 막의 머리줄을 목록 위에 붙여 둔다 (다음 막 머리줄이 오면 밀려 올라감)
+  const pinned = (() => {
+    const heads = rows.list.filter((r): r is Extract<Row, { kind: "head" }> => r.kind === "head");
+    let at = -1;
+    for (let i = 0; i < heads.length; i++) if (heads[i].top <= listScroll) at = i;
+    if (at < 0 || heads[at].top === listScroll || listScroll <= 0) return null;
+    const head = heads[at];
+    const h = Math.max(HEAD_H, headHeights[head.key] ?? 0);
+    const next = heads[at + 1];
+    const offset = next ? Math.min(0, next.top - listScroll - h) : 0;
+    return { head, offset };
+  })();
+
+  const chip = (b: BeatCardState) => (
+    <button
+      key={b.id}
+      type="button"
+      className={`beat-chip phase-${phaseOfBeat.get(b.id)}${drag?.press.beatId === b.id ? " dragging" : ""}`}
+      title={`${b.title} — 끌어서 씬 옆에 놓으세요`}
+      onPointerDown={(e) =>
+        startPress(e, {
+          kind: "place",
+          beatId: b.id,
+          x: e.clientX,
+          y: e.clientY,
+        })
+      }
+    >
+      <span aria-hidden="true">⠿</span> {b.title}
+      {!defOf(b.id) && (
+        <span
+          role="button"
+          tabIndex={-1}
+          className="beat-chip-delete"
+          aria-label={`${b.title} 지우기`}
+          title="이 비트 지우기"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            deleteBeat(b.id);
+          }}
+        >
+          ×
+        </span>
+      )}
+    </button>
+  );
 
   return (
     <main className="structure-view">
-      {/* 상단 3막 구조 흐름 바 */}
       <header className="structure-timeline-card">
         <div className="structure-timeline-head">
-          <strong>전체 3막 구조 흐름</strong>
+          <strong>3막 구조</strong>
           <div className="structure-timeline-actions">
             <span className="structure-timeline-summary">
-              배치된 씬 <strong>{assignedSceneNumbers.size}</strong> / {validScenes.length}개 · 예상{" "}
-              <strong>{runtimeMinutes}</strong>분
+              씬 {validScenes.length}개 · 예상 <strong>{runtimeMinutes}</strong>분
             </span>
             {confirmReset ? (
               <span className="structure-reset-confirm">
@@ -761,15 +615,15 @@ export function StructureBoardView({
                 <button
                   type="button"
                   className="structure-reset-yes"
-                  onClick={handleResetStructure}
+                  onClick={() => {
+                    onChange(serializeStructureBoard(createDefaultStructureBoard()));
+                    setSelectedId(null);
+                    setConfirmReset(false);
+                  }}
                 >
                   초기화
                 </button>
-                <button
-                  type="button"
-                  className="structure-reset-no"
-                  onClick={() => setConfirmReset(false)}
-                >
+                <button type="button" className="structure-reset-no" onClick={() => setConfirmReset(false)}>
                   취소
                 </button>
               </span>
@@ -788,6 +642,15 @@ export function StructureBoardView({
                 </button>
                 {moreOpen && (
                   <span className="structure-more-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={() => addBeat(1)}>
+                      + 1막에 새 비트
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => addBeat(2)}>
+                      + 2막에 새 비트
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => addBeat(3)}>
+                      + 3막에 새 비트
+                    </button>
                     <button
                       type="button"
                       role="menuitem"
@@ -806,169 +669,360 @@ export function StructureBoardView({
           </div>
         </div>
         <div className="structure-timeline-track">
-          <div className="timeline-seg seg-act1" style={{ flex: 20 }}>
+          <button
+            type="button"
+            className={`timeline-seg seg-act1${selectedPhase === "act-1" ? " selected" : ""}`}
+            style={{ flex: 20 }}
+            title="이 막 설명 보기"
+            onClick={() => choosePhase("act-1")}
+          >
             <span>1막 · 설정</span>
-          </div>
-          <div className="timeline-seg seg-act2a" style={{ flex: 30 }}>
+          </button>
+          <button
+            type="button"
+            className={`timeline-seg seg-act2a${selectedPhase === "act-2a" ? " selected" : ""}`}
+            style={{ flex: 30 }}
+            title="이 막 설명 보기"
+            onClick={() => choosePhase("act-2a")}
+          >
             <span>2막 전반 · 재미와 놀이 (상승의 구간)</span>
-          </div>
-          <div className="timeline-seg seg-act2b" style={{ flex: 30 }}>
+          </button>
+          <button
+            type="button"
+            className={`timeline-seg seg-act2b${selectedPhase === "act-2b" ? " selected" : ""}`}
+            style={{ flex: 30 }}
+            title="이 막 설명 보기"
+            onClick={() => choosePhase("act-2b")}
+          >
             <span>2막 후반 · 위기 고조 (하강의 구간)</span>
-          </div>
-          <div className="timeline-seg seg-act3" style={{ flex: 20 }}>
+          </button>
+          <button
+            type="button"
+            className={`timeline-seg seg-act3${selectedPhase === "act-3" ? " selected" : ""}`}
+            style={{ flex: 20 }}
+            title="이 막 설명 보기"
+            onClick={() => choosePhase("act-3")}
+          >
             <span>3막 · 해결</span>
-          </div>
+          </button>
         </div>
       </header>
 
-      {/* 본문: 분할 없이 1막부터 순서대로 가로형 카드로 세로 배치 + 오른쪽 원고 씬 서랍 */}
-      <div className="structure-board-body">
-        <div className="structure-cards-stream">
-          {([1, 2, 3] as const).map((act) => {
-            const meta = ACT_META[act];
-            const actBeats = board.beats.filter((b) => b.act === act);
-            return (
-              <section key={act} className={`structure-act-section ${meta.colorClass}`}>
-                <div className="structure-act-header">
-                  <div className="structure-act-header-left">
-                    <h2 className="structure-act-title">{meta.title}</h2>
-                    <span className="structure-act-count muted">{actBeats.length}단계</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="structure-add-card-btn"
-                    title={`${meta.title}에 새 카드 추가`}
-                    onClick={() => addBeatCardToAct(act)}
-                  >
-                    + 카드 추가
-                  </button>
-                </div>
-                <div className="structure-act-cards">
-                  {actBeats.map((state) => renderBeatCard(state))}
-                  <button
-                    type="button"
-                    className="structure-add-card-bottom"
-                    onClick={() => addBeatCardToAct(act)}
-                  >
-                    + {meta.title}에 카드 추가
-                  </button>
-                </div>
-              </section>
-            );
-          })}
-        </div>
-
-        {/* 오른쪽: 원고 씬 서랍 */}
-        <aside className="structure-drawer" aria-label="원고 씬 서랍">
-          <div className="structure-drawer-header">
-            <div className="structure-drawer-title-row">
-              <h2>원고 씬 서랍</h2>
-              <div className="structure-drawer-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={drawerFilter === "unassigned"}
-                  className={drawerFilter === "unassigned" ? "active" : ""}
-                  onClick={() => setDrawerFilter("unassigned")}
-                >
-                  미배치 {validScenes.length - assignedSceneNumbers.size}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={drawerFilter === "all"}
-                  className={drawerFilter === "all" ? "active" : ""}
-                  onClick={() => setDrawerFilter("all")}
-                >
-                  전체 {validScenes.length}
-                </button>
-              </div>
-            </div>
-            {selectedSceneNums.length > 0 ? (
-              <div className="structure-drawer-selection-bar">
-                <span>
-                  <strong>{selectedSceneNums.length}개 씬</strong> 선택됨 · 끌어서 카드로 이동
-                </span>
-                <button
-                  type="button"
-                  className="structure-drawer-clear-sel"
-                  onClick={() => setSelectedSceneNums([])}
-                >
-                  선택 해제
-                </button>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="structure-drawer-list">
-            {validScenes.length === 0 ? (
-              <p className="panel-empty">
-                아직 원고에 씬헤딩(⌘1)이 없습니다. 시놉시스만 먼저 적어 두고 나중에 씬을 배치해도 됩니다.
-              </p>
-            ) : drawerScenes.length === 0 ? (
-              <p className="panel-empty">모든 씬이 카드에 배치되었습니다.</p>
-            ) : (
-              drawerScenes.map((scene) => {
-                const placedIn = sceneToBeatLabels.get(scene.number) ?? [];
-                const isSelected = selectedSet.has(scene.number);
+      <div className="structure-board-body beat-board">
+        <div
+          className="beat-list"
+          ref={listRef}
+          onClick={(e) => {
+            const el = e.target as HTMLElement;
+            if (el === e.currentTarget || el.classList.contains("beat-list-inner")) {
+              setSelectedId(null);
+              setSelectedPhase(null);
+            }
+          }}
+          onScroll={(e) =>
+            setListScroll(
+              e.currentTarget.scrollTop -
+                (listRef.current?.querySelector<HTMLElement>(".beat-list-inner")?.offsetTop ?? 0),
+            )
+          }
+        >
+          {pinned && <div className="beat-head-pin">{renderHead(pinned.head, pinned.offset)}</div>}
+          {validScenes.length === 0 && (
+            <p className="beat-list-hint">아직 원고에 씬헤딩(⌘1)이 없습니다. 씬을 쓰면 여기에 순서대로 늘어섭니다.</p>
+          )}
+          <div className="beat-list-inner" style={{ height: rows.height }}>
+            {rows.list.map((row) => {
+              if (row.kind === "head") return renderHead(row);
+              if (row.kind === "empty") {
                 return (
-                  <div
-                    key={scene.line}
-                    className={`drawer-scene-card${isSelected ? " selected" : ""}`}
-                    onPointerDown={(e) => onDrawerScenePointerDown(e, scene)}
-                    title={`${scene.heading}\n클릭하면 선택/해제되고, 여러 개 선택한 뒤 한꺼번에 왼쪽 카드로 끌어 옮길 수 있습니다.`}
-                  >
-                    <div className="drawer-scene-top">
-                      <div className="drawer-scene-select-row">
-                        <span
-                          className={`drawer-scene-check${isSelected ? " checked" : ""}`}
-                          aria-hidden="true"
-                        >
-                          {isSelected ? "✓" : ""}
-                        </span>
-                        <span className="scene-number">{scene.number}.</span>
-                        <span className="drawer-scene-name">
-                          {cleanSceneHeading(scene.heading) || "장소 미정"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="drawer-scene-meta">
-                      <span>
-                        {scene.page}p · {formatEighths(scene.eighths)}
-                      </span>
-                      {placedIn.length > 0 && (
-                        <span className="drawer-scene-placed" title={placedIn.join(", ")}>
-                          {placedIn[0]}
-                          {placedIn.length > 1 ? ` 외 ${placedIn.length - 1}` : ""}
-                        </span>
-                      )}
-                    </div>
+                  <div key={`e-${row.phase}`} className="beat-empty" style={{ top: row.top, height: ROW_H }}>
+                    원고에 "# {PHASE_LABEL[row.phase]}" 줄을 쓰면 씬이 여기로 와요
                   </div>
                 );
-              })
-            )}
+              }
+              const { scene, index } = row;
+              return (
+                <button
+                  key={scene.line}
+                  type="button"
+                  className={`beat-row phase-${row.phase ?? "none"}${dropRow === index ? " drop-target" : ""}${blockedRange && blockedRange[0] <= index && index <= blockedRange[1] ? " drop-blocked" : ""}`}
+                  style={{ top: row.top, height: ROW_H }}
+                  title="해당 씬으로 이동"
+                  onClick={() => onSelectScene(scene.line)}
+                >
+                  <span className="scene-number">{scene.number}.</span>
+                  <span className="beat-row-heading">{cleanSceneHeading(scene.heading) || "장소 미정"}</span>
+                </button>
+              );
+            })}
+
+            <div
+              className="beat-lanes"
+              ref={lanesRef}
+              aria-label="비트 구간"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setSelectedId(null);
+              }}
+            >
+              {bars.items.map(({ id, start, end, beat, ghost }) => {
+                const phase = phaseOfBeat.get(id)!;
+                const offAct = scenePhase[start] !== null && scenePhase[start] !== phase;
+                const range = ranges.get(id) ?? [start, start];
+                const cls = `beat-bar phase-${phase}${ghost ? " ghost" : ""}${!ghost && selectedId === id ? " selected" : ""}${!ghost && drag?.press.beatId === id ? " dragging" : ""}`;
+                const grip = (edge: "start" | "end") => (
+                  <span
+                    className={`beat-bar-grip ${edge}`}
+                    title="끌어서 구간 늘리기·줄이기"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      startPress(e, {
+                        kind: "resize",
+                        beatId: id,
+                        edge,
+                        range,
+                        x: e.clientX,
+                        y: e.clientY,
+                      });
+                    }}
+                  />
+                );
+                // 한 비트 = 반듯한 네모 하나. 안쪽 막대는 바깥 막대의 왼쪽 반이나 오른쪽 반(같은 쪽이 겹치면 그 반을 다시 나눔)
+                const place = bars.layout.get(id) ?? { kind: "outer" as const, title: "full" as const };
+                const nested = place.kind === "inner";
+                let top = sceneTop[start] + 3;
+                let bottom = sceneTop[end] + ROW_H - 3;
+                let left = "2px";
+                let width = "calc(100% - 4px)";
+                // 칸 하나의 폭 (길이가 같은 막대끼리 나란히 나눌 때)
+                const colW = (lanes: number) => `((100% - ${4 + (lanes - 1) * 4}px) / ${lanes})`;
+                if (place.kind === "inner" && place.column) {
+                  // 나란히 나눈 칸 안: 그 칸의 오른쪽 반 (같은 쪽이 겹치면 다시 나눔)
+                  const col = colW(place.column.lanes);
+                  const colLeft = `(2px + (${col} + 4px) * ${place.column.lane})`;
+                  const half = `(${col} / 2 - ${NEST_INSET + 3}px)`;
+                  left = `calc(${colLeft} + ${col} / 2 + 3px + ${half} * ${place.lane / place.lanes})`;
+                  width = `calc(${half} / ${place.lanes} - ${place.lanes > 1 ? 2 : 0}px)`;
+                  if (bottom - top - NEST_GAP_Y * 2 >= 16) {
+                    top += NEST_GAP_Y;
+                    bottom -= NEST_GAP_Y;
+                  }
+                } else if (place.kind === "inner") {
+                  const half = `(50% - ${NEST_INSET + 3}px)`;
+                  const base = place.side === "left" ? `${NEST_INSET}px` : "50% + 3px";
+                  left = `calc(${base} + ${half} * ${place.lane / place.lanes})`;
+                  width = `calc(${half} / ${place.lanes} - ${place.lanes > 1 ? 2 : 0}px)`;
+                  if (place.belowTitle) top += BAR_TITLE_H;
+                  // 바깥 막대와 위아래로도 살짝 띄운다 (너무 낮아지면 띄우지 않음)
+                  if (bottom - top - NEST_GAP_Y * 2 >= 16) {
+                    top += NEST_GAP_Y;
+                    bottom -= NEST_GAP_Y;
+                  }
+                } else if (place.kind === "split") {
+                  // 길이가 같은 막대끼리: 칸을 좌우로 나란히 나눈다
+                  const col = colW(place.lanes);
+                  left = `calc(2px + (${col} + 4px) * ${place.lane})`;
+                  width = `calc(${col})`;
+                }
+                const titleCls =
+                  place.kind === "outer" && place.title !== "full"
+                    ? ` title-${place.title}`
+                    : place.kind === "split" && place.title === "left"
+                      ? " title-left"
+                      : "";
+                return (
+                  <div
+                    key={`${id}${ghost ? "-ghost" : ""}`}
+                    className={`${cls}${nested ? " nested" : ""}${titleCls}`}
+                    style={{
+                      top,
+                      height: bottom - top,
+                      left,
+                      width,
+                      zIndex: nested ? 2 : 1,
+                    }}
+                    title={`${beat.title}${offAct ? ` — ${PHASE_LABEL[phase]} 비트인데 다른 막에 놓였어요` : ""}`}
+                    onPointerDown={(e) =>
+                      startPress(e, {
+                        kind: "move",
+                        beatId: id,
+                        range,
+                        grab: sceneAtY(e.clientY) ?? range[0],
+                        x: e.clientX,
+                        y: e.clientY,
+                      })
+                    }
+                  >
+                    {!ghost && (
+                      <>
+                        <span className="beat-bar-title">
+                          {offAct && <span className="beat-bar-warn">⚠ </span>}
+                          {beat.title}
+                        </span>
+                        <button
+                          type="button"
+                          className="beat-bar-remove"
+                          aria-label={`${beat.title} 빼기`}
+                          title="빼기 (막 머리줄로 돌아갑니다)"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => {
+                            updateBoard((prev) => unplaceBeat(prev, id));
+                            if (selectedId === id) setSelectedId(null);
+                          }}
+                        >
+                          ×
+                        </button>
+                        {grip("start")}
+                      </>
+                    )}
+                    {!ghost && grip("end")}
+                  </div>
+                );
+              })}
+            </div>
           </div>
+        </div>
+
+        <aside className="beat-detail" aria-label="비트 메모">
+          {selected ? (
+            <BeatDetail
+              beat={selected}
+              phase={phaseOfBeat.get(selected.id)!}
+              titleRef={titleRef}
+              onChange={(patch) => updateBeat(selected.id, patch)}
+            />
+          ) : selectedPhase ? (
+            <PhaseDetail
+              phase={selectedPhase}
+              beats={board.beats.filter((b) => phaseOfBeat.get(b.id) === selectedPhase)}
+              onPick={(id) => setSelectedId(id)}
+            />
+          ) : (
+            <div className="beat-detail-help">
+              <h3>비트 놓기</h3>
+              <ol>
+                <li>스크립트에서 맨 앞줄에 #과 띄어쓰기를 누르면 막을 설정할 수 있습니다.</li>
+                <li>그 다음 비트를 끌어 해당하는 씬에 올려 놓으세요.</li>
+              </ol>
+            </div>
+          )}
         </aside>
       </div>
 
-      {drag && drag.scenes.length > 0 && (
-        <div className="tree-drag-ghost" style={{ left: drag.x + 12, top: drag.y + 8 }}>
-          {drag.fromBeatId && drag.copyMode && (
-            <span className="drag-copy-badge">+ 복제</span>
-          )}
-          {drag.scenes.length === 1 ? (
-            <>
-              <strong>{drag.scenes[0].number}.</strong>{" "}
-              {cleanSceneHeading(drag.scenes[0].heading)}
-            </>
-          ) : (
-            <>
-              <strong>{drag.scenes[0].number}.</strong> 외 {drag.scenes.length - 1}개 씬 (
-              {drag.scenes.length}개 한꺼번에 이동)
-            </>
-          )}
+      {drag && dragBeat && (drag.press.kind === "place" || drag.blocked) && (
+        <div
+          className={`beat-chip beat-drag-ghost phase-${phaseOfBeat.get(dragBeat.id)}${drag.blocked ? " blocked" : ""}`}
+          style={{ left: drag.x + 10, top: drag.y + 6 }}
+        >
+          {drag.blocked ? "여기에는 놓을 수 없어요 (칸은 반쪽까지만 나눠요)" : `⠿ ${dragBeat.title}`}
         </div>
       )}
     </main>
+  );
+}
+
+function BeatDetail({
+  beat,
+  phase,
+  titleRef,
+  onChange,
+}: {
+  beat: BeatCardState;
+  phase: StoryPhase;
+  titleRef: React.RefObject<HTMLInputElement | null>;
+  onChange: (patch: Partial<BeatCardState>) => void;
+}) {
+  const renamed = beat.title !== beat.defaultTitle && beat.defaultTitle.trim() !== "";
+  const examples = BEAT_EXAMPLES[beat.id];
+  return (
+    <div className={`beat-detail-body phase-${phase}`}>
+      <div className="beat-detail-head">
+        <span className={`beat-phase-badge phase-${phase}`}>{PHASE_LABEL[phase]}</span>
+      </div>
+      <div className="beat-detail-title-row">
+        <input
+          ref={titleRef}
+          type="text"
+          className="beat-title-input"
+          value={beat.title}
+          placeholder={beat.defaultTitle || "비트 이름"}
+          aria-label="비트 이름"
+          onChange={(e) => onChange({ title: e.target.value })}
+          onBlur={(e) => {
+            if (!e.currentTarget.value.trim()) onChange({ title: beat.defaultTitle || "새 비트" });
+          }}
+        />
+        {renamed && (
+          <button
+            type="button"
+            className="beat-title-reset"
+            title={`기본 이름("${beat.defaultTitle}")으로 되돌리기`}
+            onClick={() => onChange({ title: beat.defaultTitle })}
+          >
+            ↺
+          </button>
+        )}
+      </div>
+      {beat.guide && <p className="beat-guide">{beat.guide}</p>}
+      <div className="beat-section-label">메모</div>
+      <textarea
+        ref={growToFit}
+        className="beat-synopsis"
+        rows={2}
+        value={beat.synopsis}
+        placeholder="이 비트의 시놉시스나 구상을 적어 보세요."
+        onChange={(e) => {
+          growToFit(e.currentTarget);
+          onChange({ synopsis: e.target.value });
+        }}
+      />
+      {examples && (
+        <div className="beat-examples">
+          {EXAMPLE_FILMS.map((film, i) => (
+            <div key={film.title} className="beat-example">
+              <div className="beat-example-film">
+                &lt;{film.title}&gt;({film.year}) {film.director}
+              </div>
+              <p>{examples[i]}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 위 색 막대에서 막 구간을 눌렀을 때: 막 설명과 이 구간의 비트 */
+function PhaseDetail({
+  phase,
+  beats,
+  onPick,
+}: {
+  phase: StoryPhase;
+  beats: BeatCardState[];
+  onPick: (id: string) => void;
+}) {
+  const guide = PHASE_GUIDES[phase];
+  return (
+    <div className={`beat-detail-body phase-${phase}`}>
+      <div className="beat-detail-head">
+        <span className={`beat-phase-badge phase-${phase}`}>{PHASE_LABEL[phase]}</span>
+      </div>
+      <div className="phase-detail-title">{guide.title}</div>
+      <p className="beat-guide">
+        {guide.range} · {guide.text}
+      </p>
+      {beats.length > 0 && (
+        <>
+          <div className="beat-section-label">이 구간의 비트</div>
+          <div className="phase-detail-beats">
+            {beats.map((b) => (
+              <button key={b.id} type="button" className={`beat-chip phase-${phase}`} onClick={() => onPick(b.id)}>
+                {b.title}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

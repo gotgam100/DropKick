@@ -7,6 +7,7 @@ import {
   openInFocused,
   parsePanes,
   revealScript,
+  revealScriptBeside,
   scriptPane,
   serializePanes,
   setSplit,
@@ -150,6 +151,28 @@ describe("revealScript (구조 보드에서 씬을 눌렀을 때)", () => {
     const isBoard = (t: { kind: string }) => t.kind === "doc";
     const s = revealScript({ ...split({ kind: "stats" }, board), focus: 0 }, isBoard);
     expect(s.panes).toEqual([{ kind: "script" }, board]);
+  });
+});
+
+describe("revealScriptBeside (통계에서 씬을 눌렀을 때)", () => {
+  const board = { kind: "doc", id: "board" } as const;
+
+  it("통계는 그대로 두고 다른 화면(3막 구조 등)에 원고를 연다", () => {
+    const s = revealScriptBeside({ ...split(board, { kind: "stats" }), focus: 0 }, 1);
+    expect(s.panes).toEqual([{ kind: "script" }, { kind: "stats" }]);
+    expect(s.focus).toBe(0);
+  });
+
+  it("원고가 이미 보이면 그 화면으로만 간다", () => {
+    const s = revealScriptBeside({ ...split({ kind: "script" }, { kind: "stats" }), focus: 1 }, 1);
+    expect(s.panes).toEqual([{ kind: "script" }, { kind: "stats" }]);
+    expect(s.focus).toBe(0);
+  });
+
+  it("나누지 않고 통계만 보고 있었으면 화면을 나눠 옆에 원고를 연다", () => {
+    const s = revealScriptBeside({ ...INITIAL_PANES, panes: [{ kind: "stats" }, board] }, 0);
+    expect(s.split).toBe(true);
+    expect(s.panes).toEqual([{ kind: "stats" }, { kind: "script" }]);
   });
 });
 

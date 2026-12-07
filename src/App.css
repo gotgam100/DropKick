@@ -39,12 +39,16 @@
   --line: 20.796875px;
 
   --desk: #e9e7e2;
+  /* 수정고 화면의 원고 바깥 바탕: 보통 바탕보다 어둡게 */
+  --revision-desk: #cbc7bf;
   --paper: #ffffff;
   --paper-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.06);
   --chrome: #f6f5f2;
   --border: #dcd9d2;
   --ink: #1d1d1f;
   --muted: #77746d;
+  /* 시퀀스(##) 줄: 씬 요약(--muted)·막 색과 겹치지 않는 무채색 */
+  --sequence: #545458;
   --caret: #d4472b;
   --selection: rgba(212, 71, 43, 0.18);
   --match: rgba(212, 71, 43, 0.12);
@@ -56,12 +60,14 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --desk: #1b1b1d;
+    --revision-desk: #0c0c0d;
     --paper: #262628;
     --paper-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
     --chrome: #222224;
     --border: #38383b;
     --ink: #e8e6e1;
     --muted: #95928c;
+    --sequence: #c2c2c6;
     --caret: #ff7a5c;
     --selection: rgba(255, 122, 92, 0.25);
     --match: rgba(255, 122, 92, 0.15);
@@ -76,12 +82,14 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --desk: #1b1b1d;
+  --revision-desk: #0c0c0d;
   --paper: #262628;
   --paper-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
   --chrome: #222224;
   --border: #38383b;
   --ink: #e8e6e1;
   --muted: #95928c;
+  --sequence: #c2c2c6;
   --caret: #ff7a5c;
   --selection: rgba(255, 122, 92, 0.25);
   --match: rgba(255, 122, 92, 0.15);
@@ -130,7 +138,7 @@ body {
 .titlebar-path {
   color: var(--muted);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -141,7 +149,7 @@ body {
   margin-left: auto;
   color: var(--caret);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: 0.02em;
   background: none;
   border: 0;
@@ -244,7 +252,7 @@ body {
   background: var(--paper);
   border-color: var(--border);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-  font-weight: 600;
+  font-weight: 800;
   color: var(--caret);
 }
 
@@ -412,6 +420,15 @@ body {
   display: none;
 }
 
+/* 스크립트 설정 "씬 번호 위치: 왼쪽만": 왼쪽 여백에만 "1."로 (PDF와 같게) */
+.app.scene-numbers-left .paper .cm-scene-num-right {
+  display: none;
+}
+
+.app.scene-numbers-left .paper .cm-scene-num-left::after {
+  content: ".";
+}
+
 .paper .cm-line.sl-character {
   --gap: var(--line);
   padding-left: 2.2in;
@@ -459,48 +476,78 @@ body {
 }
 
 /*
- * 왼쪽 표시: 막은 주황 세로선, 시퀀스는 그 50% 흐리게, 씬 요약은 회색.
- * 선은 ::before 하나로 그린다. 커서가 있는 줄에서는 같은 상자가 이름표(씬 요약 등)도 함께 보여 준다.
+ * 왼쪽 표시: 막·시퀀스는 세로선 대신 사이드바처럼 네모 안에 "막"·"시퀀스"를 늘 보여 준다
+ * (막은 주황, 이름 있는 막은 그 막의 담당색, 시퀀스는 무채색 --sequence). 커서 줄 이름표는 따로 띄우지 않는다.
+ * 씬 요약은 회색 세로선: 줄을 선 자리(글머리 0.14in 왼쪽)까지 넓히고 그만큼 안쪽 여백을 줘서
+ * 글자 자리와 줄바꿈 폭은 그대로 두고, 선은 줄 배경으로 그린다. ::before는 커서 줄 이름표에 쓴다.
  * (::after를 따로 두면 맥의 웹뷰에서 줄바꿈된 둘째 줄이 오른쪽으로 밀리는 일이 있어 쓰지 않는다)
  */
-.paper .cm-line.sl-act::before,
-.paper .cm-line.sl-chapter::before,
-.paper .cm-line.sl-synopsis::before {
-  content: "";
+.paper .cm-line.sl-synopsis {
+  --bar: color-mix(in srgb, var(--muted) 60%, transparent);
+  margin-left: calc(-0.14in - 3px);
+  padding-left: calc(0.14in + 3px);
+  background: linear-gradient(var(--bar), var(--bar)) no-repeat 0 var(--gap) / 3px calc(100% - var(--gap));
+}
+
+/* 커서가 있는 씬 요약 줄: 선 바로 왼쪽에 이름표 */
+.paper .cm-line.sl-current.sl-synopsis::before {
+  left: auto;
+  right: calc(100% + 0.11in);
+  width: auto;
+  white-space: nowrap;
+}
+
+/* 막·시퀀스 줄 뒤에 옅은 배경 띠: 줄을 좌우로 조금 넓히고 같은 만큼 안쪽 여백을 줘서 글자 자리·줄바꿈 폭은 그대로 */
+.paper .cm-line.sl-act,
+.paper .cm-line.sl-chapter {
+  --band: color-mix(in srgb, var(--caret) 10%, transparent);
+  margin: 0 -6px;
+  padding-left: 6px;
+  padding-right: 6px;
+  background: linear-gradient(var(--band), var(--band)) no-repeat 0 var(--gap) / 100% calc(100% - var(--gap));
+}
+
+.paper .cm-line.sl-chapter {
+  --band: color-mix(in srgb, var(--sequence) 10%, transparent);
+}
+
+.paper .cm-line.sl-act.sl-phase {
+  --band: color-mix(in srgb, var(--phase) 12%, transparent);
+}
+
+.paper .cm-line.sl.sl-act::before,
+.paper .cm-line.sl.sl-chapter::before {
+  content: "막";
+  --tag: var(--caret);
   position: absolute;
+  /* 배경 띠와 같은 높이: 위 빈 줄 자리 아래부터 줄 끝까지 (두 줄로 바뀐 막 제목도 함께) */
   top: var(--gap);
   bottom: 0;
-  left: -1.4in;
-  /* 오른쪽 끝(선 자리)이 글머리에서 0.14in 왼쪽에 오게 */
-  width: calc(1.26in + 3px);
-  box-sizing: border-box;
-  padding-right: 0.11in;
-  border-right: 3px solid color-mix(in srgb, var(--caret) 50%, transparent);
-  border-radius: 0 2px 2px 0;
-  text-align: right;
+  left: auto;
+  right: calc(100% + 0.06in);
+  width: auto;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tag) 16%, transparent);
+  color: var(--tag);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: var(--line);
+  white-space: nowrap;
+  text-transform: none;
   pointer-events: none;
 }
 
-.paper .cm-line.sl-chapter::before {
-  border-right-color: color-mix(in srgb, var(--caret) 25%, transparent);
+.paper .cm-line.sl.sl-chapter::before {
+  content: "시퀀스";
+  --tag: var(--sequence);
 }
 
-.paper .cm-line.sl-synopsis::before {
-  border-right-color: color-mix(in srgb, var(--muted) 60%, transparent);
-}
-
-/* 커서가 있는 줄: 같은 상자에 이름표를 넣는다 */
-.paper .cm-line.sl-current.sl-act::before,
-.paper .cm-line.sl-current.sl-chapter::before,
-.paper .cm-line.sl-current.sl-synopsis::before {
-  content: attr(data-style);
-  width: calc(1.26in + 3px);
-  font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: var(--line);
-  color: var(--caret);
-  text-transform: none;
+/* 커서 줄 이름표를 숨기는 설정에서도 막·시퀀스 표시는 남긴다 */
+.app.hide-current-line .paper .cm-line.sl-current.sl-act::before,
+.app.hide-current-line .paper .cm-line.sl-current.sl-chapter::before {
+  display: block;
 }
 
 .paper .cm-line.sl-act {
@@ -508,8 +555,18 @@ body {
   color: var(--caret);
 }
 
+/* 이름 있는 막(1막·2막 전반·2막 후반·3막): 글자와 표시를 그 막의 담당색으로 (scriptView.ts actPhaseLine) */
+.paper .cm-line.sl-act.sl-phase {
+  color: var(--phase);
+}
+
+.paper .cm-line.sl.sl-act.sl-phase::before {
+  --tag: var(--phase);
+}
+
 .paper .cm-line.sl-chapter {
   font-weight: 700;
+  color: var(--sequence);
 }
 
 .paper .cm-line.sl-synopsis::after {
@@ -558,14 +615,6 @@ body {
 
 .app.hide-current-line .paper .cm-line.sl-current::before {
   display: none;
-}
-
-/* 이름표를 숨겨도 막·시퀀스·씬 요약의 왼쪽 선은 남긴다 */
-.app.hide-current-line .paper .cm-line.sl-current.sl-act::before,
-.app.hide-current-line .paper .cm-line.sl-current.sl-chapter::before,
-.app.hide-current-line .paper .cm-line.sl-current.sl-synopsis::before {
-  display: block;
-  content: "";
 }
 
 /* ---------- 페이지 경계 (pageBreaks.ts) ---------- */
@@ -672,7 +721,7 @@ body {
 
 .status-style {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 800;
 }
 
 /* 페이지·씬·장소는 한 묶음으로 조금 더 붙여 둔다 */
@@ -874,8 +923,47 @@ body {
   border-color: var(--caret);
   color: var(--caret);
 }
+/* Markdown 보기를 끈 일반 문서: 기호를 숨기고 완성된 모양으로 (markdownPreview.ts) */
+.md-preview .cm-md-bullet {
+  color: var(--caret);
+}
+.md-preview .cm-md-quote {
+  border-left: 3px solid color-mix(in srgb, var(--muted) 60%, transparent);
+  padding-left: 12px !important;
+  color: var(--muted);
+}
+.md-preview .cm-md-hr {
+  display: inline-block;
+  width: 100%;
+  height: 0;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
 .cm-fountain-affix {
   color: var(--caret);
   font-weight: 700;
   opacity: 0.85;
+}
+
+/*
+ * 앱 둘레(제목 막대·도구 막대·사이드바·상태 막대·펼침 메뉴) 글씨를 한 단계(200) 두껍게.
+ * 보통 글씨 400 → 600. 따로 굵기를 정한 곳은 각 규칙에서 200씩 올려 두었다. 라이트·다크 같음.
+ * :where()로 감싸 우선순위를 0으로 둬서, 따로 정한 굵기(선택된 요소 등)를 덮지 않는다.
+ */
+:where(.titlebar, .toolbar, .project-tree, .statusbar, .tree-menu, .pane-header) {
+  font-weight: 600;
+}
+
+:where(.titlebar, .toolbar, .project-tree, .statusbar, .tree-menu, .pane-header) :where(button, input, kbd, select) {
+  font-weight: inherit;
+}
+
+.project-tree .panel-header h2,
+.titlebar h2 {
+  font-weight: 900;
+}
+
+/* 펼침 메뉴(문서 양식, 사이드바 우클릭) 글씨는 사이드바 문서 이름과 같은 크기 */
+.tree-menu {
+  font-size: 13px;
 }

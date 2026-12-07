@@ -5,6 +5,7 @@
  * - 각 비트 카드에는 시놉시스와 여러 개의 원고 씬을 등록할 수 있다.
  */
 import type { SceneSummary } from "../analysis/analyze";
+import type { StoryPhase } from "../analysis/storyFlow";
 import { newId } from "../project/model";
 
 export type BeatDefinition = {
@@ -187,8 +188,12 @@ export type BeatCardState = {
   guide: string;
   /** 카드 내 시놉시스 (여러 줄 가능) */
   synopsis: string;
-  /** 카드에 등록된 씬 목록 (여러 씬 등록 가능) */
+  /** 예전 방식으로 카드에 등록한 씬 (읽을 때만 쓴다. 비트를 옮기거나 늘리면 range로 바뀐다) */
   scenes: AssignedSceneRef[];
+  /** 비트를 놓은 구간: 시작 씬 ~ 끝 씬 (원고 씬 목록 위에 걸친다). 없으면 아직 안 놓은 비트 */
+  range?: { start: AssignedSceneRef; end: AssignedSceneRef };
+  /** 다른 비트 막대 안에 얹힐 때 들어가는 쪽 (왼쪽 반·오른쪽 반). 없으면 오른쪽 */
+  side?: "left" | "right";
 };
 
 export type StructureBoardData = {
@@ -249,6 +254,26 @@ export function serializeStructureBoard(board: StructureBoardData): string {
   return `${JSON.stringify(board, null, 2)}\n`;
 }
 
+function parseRef(raw: unknown): AssignedSceneRef | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Partial<AssignedSceneRef>;
+  if (typeof r.sceneNumber !== "number" || typeof r.heading !== "string") return null;
+  return {
+    key: typeof r.key === "string" ? r.key : newId("sref"),
+    sceneNumber: r.sceneNumber,
+    heading: r.heading,
+    snippet: typeof r.snippet === "string" ? r.snippet : "",
+  };
+}
+
+function parseRange(raw: unknown): BeatCardState["range"] | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { start?: unknown; end?: unknown };
+  const start = parseRef(r.start);
+  const end = parseRef(r.end);
+  return start && end ? { start, end } : null;
+}
+
 export function parseStructureBoard(text: string): StructureBoardData {
   const fallback = createDefaultStructureBoard();
   if (!text || !text.trim()) return fallback;
@@ -300,6 +325,7 @@ export function parseStructureBoard(text: string): StructureBoardData {
             }))
         : [];
 
+      const range = parseRange((item as { range?: unknown }).range);
       parsedBeats.push({
         id: item.id,
         act,
@@ -308,6 +334,10 @@ export function parseStructureBoard(text: string): StructureBoardData {
         guide,
         synopsis: typeof item.synopsis === "string" ? item.synopsis : "",
         scenes,
+        ...(range ? { range } : {}),
+        ...((item as { side?: unknown }).side === "left" || (item as { side?: unknown }).side === "right"
+          ? { side: (item as { side: "left" | "right" }).side }
+          : {}),
       });
     }
 
@@ -358,4 +388,282 @@ export function resolveSceneRef(ref: AssignedSceneRef, scenes: SceneSummary[]): 
   }
 
   return null;
+}
+
+/** 카드의 구간: 1막 / 2막 전반(중간점까지) / 2막 후반 / 3막. 3막 구조 창과 통계 색이 같은 규칙을 쓴다 */
+export function beatPhaseOf(board: StructureBoardData, beat: BeatCardState): StoryPhase {
+  if (beat.act === 1) return "act-1";
+  if (beat.act === 3) return "act-3";
+  const act2 = board.beats.filter((b) => b.act === 2);
+  const midIdx = act2.findIndex((b) => b.id === "midpoint" || b.defaultTitle === "중간점");
+  const cutOff = midIdx >= 0 ? midIdx : Math.floor(act2.length / 2);
+  return act2.findIndex((b) => b.id === beat.id) > cutOff ? "act-2b" : "act-2a";
+}
+
+/**
+ * 비트가 걸친 씬 구간 (scenes 안의 순서 번호, 시작 ≤ 끝). 안 놓았거나 씬을 찾지 못하면 null.
+ * 예전 방식으로 씬을 등록한 카드는 그 씬들의 처음~끝을 구간으로 본다.
+ */
+export function beatRangeIndex(beat: BeatCardState, scenes: SceneSummary[]): [number, number] | null {
+  const indexOf = (ref: AssignedSceneRef) => {
+    const found = resolveSceneRef(ref, scenes);
+    return found ? scenes.indexOf(found) : -1;
+  };
+  let found: number[];
+  if (beat.range) found = [indexOf(beat.range.start), indexOf(beat.range.end)];
+  else found = beat.scenes.map(indexOf);
+  found = found.filter((i) => i >= 0);
+  if (found.length === 0) return null;
+  return [Math.min(...found), Math.max(...found)];
+}
+
+/** 비트를 start~end 씬에 놓는다 (예전 씬 등록은 지운다) */
+export function placeBeat(board: StructureBoardData, beatId: string, start: SceneSummary, end: SceneSummary): StructureBoardData {
+  return {
+    ...board,
+    beats: board.beats.map((b) =>
+      b.id === beatId ? { ...b, scenes: [], range: { start: makeSceneRef(start), end: makeSceneRef(end) } } : b,
+    ),
+  };
+}
+
+/** 비트를 씬 목록에서 뺀다 (다시 막 머리줄의 남은 비트로) */
+export function unplaceBeat(board: StructureBoardData, beatId: string): StructureBoardData {
+  return {
+    ...board,
+    beats: board.beats.map((b) => {
+      if (b.id !== beatId) return b;
+      const { range: _range, side: _side, ...rest } = b;
+      return { ...rest, scenes: [] };
+    }),
+  };
+}
+
+export type LaneItem = { id: string; start: number; end: number; side?: "left" | "right" };
+
+export type BeatSide = "left" | "right";
+
+/** 막대 하나를 그릴 자리 */
+export type BeatPlacement =
+  | {
+      kind: "outer";
+      /** 이름을 쓸 곳: 칸 전체, 또는 첫 씬에 안쪽 막대가 얹혀 있으면 비어 있는 반쪽 */
+      title: "full" | BeatSide;
+    }
+  | {
+      /** 길이가 같은 막대끼리 겹치면 품지 않고 칸을 나란히 나눈다 (lane번째 / lanes칸) */
+      kind: "split";
+      lane: number;
+      lanes: number;
+      /** 이름을 쓸 곳: 제 칸 전체, 또는 첫 씬에 안쪽 막대가 얹혀 있으면 제 칸의 왼쪽 반 */
+      title: "full" | "left";
+    }
+  | {
+      kind: "inner";
+      side: BeatSide;
+      /** 같은 쪽에 안쪽 막대가 또 겹치면 그 반쪽을 다시 나눈 칸 (lane번째 / lanes칸) */
+      lane: number;
+      lanes: number;
+      /** 바깥 막대 첫 씬의 양쪽 반이 모두 차서 바깥 이름 줄 아래로 내려 시작하는지 */
+      belowTitle: boolean;
+      /** 나란히 나눈 막대(split) 칸 안에 얹힐 때 그 칸 (그 칸의 오른쪽 반에 들어간다) */
+      column?: { lane: number; lanes: number };
+    };
+
+const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start <= b.end && b.start <= a.end;
+const lengthOf = (it: LaneItem) => it.end - it.start;
+
+/**
+ * 겹친 비트 막대 배치. 늘 반듯한 네모로 그리고, 끌어 옮겨도 바깥·안쪽이 뒤바뀌지 않게 정한다.
+ * - 긴 막대부터 바깥이 된다 (길이가 같으면 먼저 시작한 것, 그다음 id). 바깥끼리는 겹치지 않는다.
+ * - 바깥 막대와 겹치는 막대는 안쪽: 원하는 쪽(side, 없으면 오른쪽) 반에 얹고,
+ *   그쪽에 이미 겹치는 안쪽 막대가 있으면 빈 반대쪽으로, 양쪽 다 차 있으면 원하는 쪽 반을 다시 나눈다.
+ * - 바깥 막대와 길이가 같은 막대는 품지 않고 둘이 칸을 좌우로 나눠 쓴다(각자 원하는 쪽, 같으면 나중 것이 반대쪽).
+ * - 바깥 막대 이름은 첫 씬에서 비어 있는 반쪽에 쓴다. 양쪽이 다 차면 두 줄 이상인 안쪽 막대를 이름 줄 아래로 내리고
+ *   그렇게 비운 쪽에 쓴다.
+ */
+export function layoutBeats(items: LaneItem[]): Map<string, BeatPlacement> {
+  const order = [...items].sort(
+    (a, b) => lengthOf(b) - lengthOf(a) || a.start - b.start || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  const outers: LaneItem[] = [];
+  const inners: LaneItem[] = [];
+  /** 바깥 막대와 길이가 같아 칸을 나눠 쓰는 막대들 (바깥 막대 id → 무리) */
+  const twins = new Map<string, LaneItem[]>();
+  for (const it of order) {
+    const hit = outers.filter((o) => overlaps(o, it));
+    if (hit.length === 0) outers.push(it);
+    else if (hit.length === 1 && lengthOf(hit[0]) === lengthOf(it)) {
+      const group = twins.get(hit[0].id) ?? [hit[0]];
+      group.push(it);
+      twins.set(hit[0].id, group);
+    } else inners.push(it);
+  }
+  const splitOf = new Map<string, { lane: number; lanes: number }>();
+  for (const group of twins.values()) {
+    if (group.length === 2) {
+      const [a, b] = group;
+      const opposite = (x: BeatSide): BeatSide => (x === "left" ? "right" : "left");
+      const sideA: BeatSide = a.side ?? (b.side ? opposite(b.side) : "left");
+      let sideB: BeatSide = b.side ?? (sideA === "left" ? "right" : "left");
+      if (sideB === sideA) sideB = sideA === "left" ? "right" : "left";
+      splitOf.set(a.id, { lane: sideA === "left" ? 0 : 1, lanes: 2 });
+      splitOf.set(b.id, { lane: sideB === "left" ? 0 : 1, lanes: 2 });
+    } else {
+      const rank = (it: LaneItem) => (it.side === "left" ? 0 : it.side === "right" ? 2 : 1);
+      [...group]
+        .sort((x, y) => rank(x) - rank(y) || x.start - y.start || (x.id < y.id ? -1 : 1))
+        .forEach((it, lane) => splitOf.set(it.id, { lane, lanes: group.length }));
+    }
+  }
+
+  // 안쪽 막대: 길이 순서(긴 것 먼저)대로 쪽을 정한다
+  const sideOf = new Map<string, BeatSide>();
+  const placedInners: LaneItem[] = [];
+  for (const it of inners) {
+    const want: BeatSide = it.side ?? "right";
+    const other: BeatSide = want === "left" ? "right" : "left";
+    const busy = (side: BeatSide) => placedInners.some((p) => sideOf.get(p.id) === side && overlaps(p, it));
+    sideOf.set(it.id, !busy(want) || busy(other) ? want : other);
+    placedInners.push(it);
+  }
+
+  // 같은 쪽에서 서로 겹치는 안쪽 막대들은 그 반쪽을 다시 나눈다 (겹치는 무리마다 칸 수를 센다)
+  const laneOf = new Map<string, { lane: number; lanes: number }>();
+  for (const side of ["left", "right"] as BeatSide[]) {
+    const list = placedInners.filter((p) => sideOf.get(p.id) === side).sort((a, b) => a.start - b.start || lengthOf(b) - lengthOf(a));
+    let group: LaneItem[] = [];
+    let groupEnd = -Infinity;
+    const flush = () => {
+      const laneEnds: number[] = [];
+      const lanes = new Map<string, number>();
+      for (const it of group) {
+        let lane = laneEnds.findIndex((end) => end < it.start);
+        if (lane < 0) {
+          lane = laneEnds.length;
+          laneEnds.push(it.end);
+        } else laneEnds[lane] = it.end;
+        lanes.set(it.id, lane);
+      }
+      for (const it of group) laneOf.set(it.id, { lane: lanes.get(it.id)!, lanes: laneEnds.length });
+      group = [];
+    };
+    for (const it of list) {
+      if (it.start > groupEnd) flush();
+      group.push(it);
+      groupEnd = Math.max(groupEnd, it.end);
+    }
+    flush();
+  }
+
+  const out = new Map<string, BeatPlacement>();
+  const belowTitle = new Set<string>();
+  const columnOf = new Map<string, { lane: number; lanes: number }>();
+  for (const o of outers) {
+    if (twins.has(o.id)) {
+      // 칸을 나눈 막대들: 안쪽 막대는 고른 쪽 칸의 오른쪽 반에 얹고, 그 칸 이름은 왼쪽 반에 쓴다
+      const group = twins.get(o.id)!;
+      const span = { start: Math.min(...group.map((g) => g.start)), end: Math.max(...group.map((g) => g.end)) };
+      for (const m of group) {
+        const split = splitOf.get(m.id)!;
+        const side: BeatSide = split.lane === 0 ? "left" : "right";
+        const mine = placedInners.filter(
+          (p) => overlaps(p, span) && (split.lanes === 2 ? sideOf.get(p.id) === side : split.lane === 0),
+        );
+        for (const p of mine) columnOf.set(p.id, { lane: split.lane, lanes: split.lanes });
+        const covers = mine.some((p) => p.start <= m.start && m.start <= p.end);
+        out.set(m.id, { kind: "split", ...split, title: covers ? "left" : "full" });
+      }
+      continue;
+    }
+    const atTop = placedInners.filter((p) => p.start <= o.start && o.start <= p.end);
+    const sides = new Set(atTop.map((p) => sideOf.get(p.id)));
+    let title: "full" | BeatSide = "full";
+    if (sides.has("left") && sides.has("right")) {
+      // 양쪽 반이 다 차면 두 줄 이상인 안쪽 막대를 이름 줄 아래로 내리고, 그렇게 비운 쪽에 이름을 쓴다
+      for (const p of atTop) if (p.start === o.start && p.end > p.start) belowTitle.add(p.id);
+      const cleared = (side: BeatSide) =>
+        atTop.filter((p) => sideOf.get(p.id) === side).every((p) => belowTitle.has(p.id) || p.start < o.start);
+      if (cleared("left") && cleared("right")) title = "full";
+      else if (cleared("left")) title = "left";
+      else if (cleared("right")) title = "right";
+    } else if (sides.has("left")) title = "right";
+    else if (sides.has("right")) title = "left";
+    out.set(o.id, { kind: "outer", title });
+  }
+  for (const p of placedInners) {
+    const { lane, lanes } = laneOf.get(p.id)!;
+    const column = columnOf.get(p.id);
+    out.set(p.id, {
+      kind: "inner",
+      side: column ? "right" : sideOf.get(p.id)!,
+      lane,
+      lanes,
+      belowTitle: belowTitle.has(p.id),
+      ...(column ? { column } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * 이 배치를 허락하는지. 비트 칸의 가장 작은 크기는 반쪽(왼쪽·오른쪽)이다:
+ * 길이가 같아 좌우로 나눈 칸 안에 또 다른 비트를 넣거나, 셋 이상을 나란히 나누거나,
+ * 바깥 막대 한쪽 반에 안쪽 막대 둘을 겹쳐 넣으면 반보다 작아지므로 허락하지 않는다.
+ */
+export function beatLayoutAllowed(items: LaneItem[]): boolean {
+  for (const place of layoutBeats(items).values()) {
+    if (place.kind === "split" && place.lanes > 2) return false;
+    if (place.kind === "inner" && (place.column || place.lanes > 1)) return false;
+  }
+  return true;
+}
+
+/** 비트가 다른 막대 안에 얹힐 쪽을 정한다 (null이면 지운다) */
+export function setBeatSide(board: StructureBoardData, beatId: string, side: "left" | "right" | null): StructureBoardData {
+  return {
+    ...board,
+    beats: board.beats.map((b) => {
+      if (b.id !== beatId) return b;
+      const { side: _side, ...rest } = b;
+      return side ? { ...rest, side } : rest;
+    }),
+  };
+}
+
+/**
+ * 끌어 놓은 비트의 쪽을 정한다. 길이가 같아 칸을 나눠 쓰는 비트가 있으면 그 비트는 반대쪽으로 비켜 준다
+ * (방금 놓은 비트가 고른 쪽을 차지한다). items는 놓은 뒤의 구간.
+ */
+export function claimBeatSide(
+  board: StructureBoardData,
+  items: LaneItem[],
+  beatId: string,
+  side: BeatSide,
+): StructureBoardData {
+  const me = items.find((it) => it.id === beatId);
+  let next = setBeatSide(board, beatId, side);
+  if (!me) return next;
+  const opposite: BeatSide = side === "left" ? "right" : "left";
+  for (const it of items) {
+    if (it.id !== beatId && lengthOf(it) === lengthOf(me) && overlaps(it, me)) next = setBeatSide(next, it.id, opposite);
+  }
+  return next;
+}
+
+/**
+ * 막 머리줄에 한 줄로 들어가는 비트 칩 수. 다 들어가면 전부, 넘치면 "+N" 칩 자리를 남기고 앞에서부터 들어가는 만큼.
+ * widths: 칩마다 폭(px), available: 칩 칸 폭, gap: 칩 사이 간격, moreWidth: "+N" 칩 폭
+ */
+export function fitChipCount(widths: number[], available: number, gap: number, moreWidth: number): number {
+  const total = widths.reduce((sum, w, i) => sum + w + (i > 0 ? gap : 0), 0);
+  if (total <= available) return widths.length;
+  let used = moreWidth;
+  let count = 0;
+  for (const w of widths) {
+    if (used + gap + w > available) break;
+    used += gap + w;
+    count++;
+  }
+  return count;
 }

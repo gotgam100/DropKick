@@ -9,7 +9,8 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
-import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
+import { autocompletion, startCompletion, type CompletionContext } from "@codemirror/autocomplete";
+import { ACT_NAMES, phaseOfActTitle, type StoryPhase } from "../analysis/storyFlow";
 import { loadSettings } from "../settings/settings";
 import { scriptClipboard } from "./clipboard";
 import {
@@ -33,6 +34,14 @@ import { actionIndent, alignOf, applyFormat, hasInline, inlineMarks, supportsInl
 
 // 줄 장식은 (스타일, 앞 줄과 이어지는지, 현재 줄인지) 조합마다 한 번만 만든다.
 const lineDecorationCache = new Map<string, Decoration>();
+
+/** 이름 있는 막 줄(1막·2막 전반·2막 후반·3막)은 그 막의 담당색으로 (통계·3막 구조와 같은 색, panels.css .phase-act-*) */
+const actPhaseLines = new Map<StoryPhase, Decoration>();
+function actPhaseLine(phase: StoryPhase): Decoration {
+  let deco = actPhaseLines.get(phase);
+  if (!deco) actPhaseLines.set(phase, (deco = Decoration.line({ class: `sl-phase phase-${phase}` })));
+  return deco;
+}
 
 function lineDecoration(style: DocStyle, continued: boolean, current: boolean): Decoration {
   const key = `${style}|${continued}|${current}`;
@@ -192,6 +201,10 @@ const styleDecorations = ViewPlugin.fromClass(
                   : CONTINUOUS_STYLES.has(style) && styles[above] === style;
             const current = line.number === currentLine && view.hasFocus;
             ranges.push(lineDecoration(style, continued, current).range(line.from));
+            if (style === "act") {
+              const phase = phaseOfActTitle(line.text);
+              if (phase) ranges.push(actPhaseLine(phase).range(line.from));
+            }
             // 빈 원고 안내 글은 보통 줄에서만. 막·시퀀스·요약 줄이 된 빈 원고에는 띄우지 않는다.
             if (state.doc.length === 0 && !isOutlineStyle(style)) ranges.push(emptyDocLine.range(line.from));
 
@@ -309,6 +322,10 @@ const SAME_KEY_MS = 600;
 function markConverted(view: EditorView) {
   convertedAt.set(view, Date.now());
 }
+/** 막 줄이 막 생겼으면 막 이름 목록(1막·2막 전반·2막 후반·3막)을 띄운다 */
+function afterConvert(view: EditorView, style: OutlineStyle) {
+  if (style === "act") setTimeout(() => startCompletion(view), 0);
+}
 function justConverted(view: EditorView): boolean {
   return Date.now() - (convertedAt.get(view) ?? 0) < SAME_KEY_MS;
 }
@@ -352,6 +369,7 @@ const outlineInput = EditorView.inputHandler.of((view, from, to, text) => {
     effects: setLineStyleEffect.of({ pos: line.from, style }),
     userEvent: "input.type",
   });
+  afterConvert(view, style);
   return true;
 });
 
@@ -389,6 +407,7 @@ function convertOutlineMarker(view: EditorView, tries = 10) {
     effects: setLineStyleEffect.of({ pos: marker.from, style: marker.style }),
     userEvent: "input.type",
   });
+  afterConvert(view, marker.style);
 }
 
 const looksLikeSpace = (e: Event) => {
@@ -434,6 +453,7 @@ const outlineWatcher = ViewPlugin.fromClass(
           effects: setLineStyleEffect.of({ pos: marker.from, style: marker.style }),
           userEvent: "input.type",
         });
+        afterConvert(view, marker.style);
       };
       setTimeout(() => check(10), 0);
     }
@@ -655,6 +675,33 @@ function characterCompletions(context: CompletionContext) {
   };
 }
 
+// 막 줄에서 3막 구조와 이어지는 막 이름을 고른다. (목록에 없는 제목도 그대로 쓸 수 있다)
+function actCompletions(context: CompletionContext) {
+  const { state, pos } = context;
+  const line = state.doc.lineAt(pos);
+  if (styleAtLine(state, line.number) !== "act") return null;
+  const typed = state.sliceDoc(line.from, pos);
+  if (!typed.trim() && !context.explicit) return null;
+  return {
+    from: line.from,
+    to: line.to,
+    options: ACT_NAMES.map((name, i) => ({
+      label: name,
+      type: "act",
+      boost: -i,
+      apply: (view: EditorView, _completion: unknown, from: number) => {
+        const line = view.state.doc.lineAt(from);
+        view.dispatch({
+          changes: { from: line.from, to: line.to, insert: name },
+          selection: EditorSelection.cursor(line.from + name.length),
+          userEvent: "input.complete",
+        });
+      },
+    })),
+    validFor: /^[^\n]*$/,
+  };
+}
+
 // 씬헤딩 줄에서 앞서 쓴 장소(와 시간대)를 자동 완성한다.
 // "내부."나 "외부."는 따지지 않고, 그 뒤에 이어지는 장소 이름으로 찾는다.
 function sceneCompletions(context: CompletionContext) {
@@ -706,7 +753,7 @@ export function scriptEditing(): Extension {
     Prec.high(styleKeymap),
     textFormatListener,
     autocompletion({
-      override: [characterCompletions, sceneCompletions],
+      override: [characterCompletions, sceneCompletions, actCompletions],
       icons: false,
       defaultKeymap: true,
     }),

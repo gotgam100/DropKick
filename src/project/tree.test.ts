@@ -24,7 +24,7 @@ function names(tree: ProjectNode[]): unknown[] {
   return tree.map((n) => (n.type === "folder" ? { [n.name]: names(n.children) } : n.name));
 }
 
-const OV = { 개요: ["시놉시스", "3막 구조 양식"] };
+const OV = { 개요: ["기본 문서", "3막 구조 양식"] };
 
 function sample() {
   const { manifest } = createProject("드롭킥");
@@ -43,7 +43,7 @@ function sample() {
 describe("트리 편집", () => {
   it("새 프로젝트 기본 트리: 개요, 메인 스크립트, 인물 설정, 메모, 기타", () => {
     expect(names(createProject("드롭킥").manifest.tree)).toEqual([
-      { 개요: ["시놉시스", "3막 구조 양식"] },
+      { 개요: ["기본 문서", "3막 구조 양식"] },
       "메인 스크립트",
       { "인물 설정": [] },
       { 메모: [] },
@@ -54,7 +54,7 @@ describe("트리 편집", () => {
   it("폴더 안에 새 문서를 만든다", () => {
     const { tree } = sample();
     expect(names(tree)).toEqual([
-      { 개요: ["시놉시스", "3막 구조 양식"] },
+      { 개요: ["기본 문서", "3막 구조 양식"] },
       "메인 스크립트",
       { "인물 설정": ["민재", "수아"] },
       { 메모: ["새 문서"] },
@@ -130,7 +130,7 @@ describe("저장할 파일 경로", () => {
     let next = renameNode(tree, ids.idea, "아이디어");
     next = renameNode(next, ids.people, "등장인물");
     const files = walkDocs(planFiles(next)).map((d) => d.file);
-    expect(files).toEqual(["개요/시놉시스.md", "개요/3막 구조 양식.beats", "메인 스크립트.fountain", "등장인물/민재.md", "등장인물/수아.md", "메모/아이디어.md"]);
+    expect(files).toEqual(["개요/기본 문서.md", "개요/3막 구조 양식.beats", "메인 스크립트.fountain", "등장인물/민재.md", "등장인물/수아.md", "메모/아이디어.md"]);
   });
 
   it("파일 이름으로 못 쓰는 글자는 바꾸고, 겹치면 번호를 붙인다", () => {

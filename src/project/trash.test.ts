@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectNode } from "./model";
 import { parseManifest, serializeManifest, type ProjectManifest } from "./model";
-import { daysLeft, expiredTrash, makeTrashItem, parseTrash, restoreTrashItem } from "./trash";
+import { daysLeft, expiredTrash, makeRevisionTrashItem, makeTrashItem, parseTrash, restoreTrashItem, trashDocs } from "./trash";
 
 const tree: ProjectNode[] = [
   { id: "script-1", type: "script", name: "메인 스크립트", file: "메인 스크립트.fountain" },
@@ -86,5 +86,24 @@ describe("휴지통", () => {
     const items = parseTrash([good, { node: { id: "script-1", type: "memo", name: "x" }, deletedAt: now.toISOString() }, null], new Set(["script-1"]), new Set(["script-1"]));
     expect(items).toHaveLength(1);
     expect(items[0].node.id).toBe("folder-1");
+  });
+});
+
+describe("수정고 버리기", () => {
+  const meta = { id: "rev-1", name: "1고", note: "", createdAt: "2026-12-01T00:00:00.000Z", dir: ".dropkick-revisions/2026-12-01 1고", script: "script-1" };
+
+  it("수정고 하나를 휴지통 항목으로 담고, 문서는 없다", () => {
+    const item = makeRevisionTrashItem(meta, new Date("2026-12-07T00:00:00.000Z"));
+    expect(item.kind).toBe("revision");
+    expect(item.node.name).toBe("1고");
+    expect(item.revisions).toEqual([meta]);
+    expect(trashDocs(item)).toEqual([]);
+  });
+
+  it("project.json으로 저장했다 읽어도 수정고 항목으로 남는다", () => {
+    const item = makeRevisionTrashItem(meta, new Date("2026-12-07T00:00:00.000Z"));
+    const [read] = parseTrash(JSON.parse(JSON.stringify([item])), new Set(["script-1"]), new Set(["script-1"]));
+    expect(read.kind).toBe("revision");
+    expect(read.revisions?.[0].id).toBe("rev-1");
   });
 });

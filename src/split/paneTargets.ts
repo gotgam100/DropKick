@@ -144,6 +144,17 @@ export function revealScript(state: PaneState, keep: (target: PaneTarget) => boo
   return showInPane(state, index, { kind: "script" });
 }
 
+/**
+ * `from` 화면(통계 등)은 그대로 두고 원고를 보이게 한다 (통계에서 씬을 눌렀을 때).
+ * 원고가 이미 보이면 그 화면에 포커스, 나누지 않았으면 화면을 나눠 다른 쪽에, 나눴으면 다른 쪽 화면에 원고를 연다.
+ */
+export function revealScriptBeside(state: PaneState, from: PaneIndex): PaneState {
+  const script = scriptPane(state);
+  if (script !== null) return { ...state, focus: script };
+  const other: PaneIndex = from === 0 ? 1 : 0;
+  return showInPane({ ...state, split: true }, other, { kind: "script" });
+}
+
 /** 저장해 둔 값을 믿지 않고 검사한다. 사라진 문서나 수정고를 가리키면 원고로 바꾼다. */
 export function normalizePanes(
   state: PaneState,

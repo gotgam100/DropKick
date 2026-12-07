@@ -187,22 +187,26 @@ export async function buildPdf(
       else drawLine(page, fonts, line.text, line.column, line.row, line.bold, 1, line.style === "synopsis");
       if (line.style === "scene" && line.sceneNumber != null) {
         const numStr = String(line.sceneNumber);
-        // 씬 번호(할리우드 촬영고 표준): 본문에 가깝게 배치 (화면과 1:1)
-        const leftX = LEFT - (textColumns(numStr) + 1.5) * COLUMN;
+        // 씬 번호(할리우드 촬영고 표준): 본문에 가깝게 배치 (화면과 1:1). 왼쪽만이면 "1."로 왼쪽 여백에만
+        const leftOnly = doc?.sceneNumbers !== "both";
+        const leftStr = leftOnly ? `${numStr}.` : numStr;
+        const leftX = LEFT - (textColumns(leftStr) + 1.5) * COLUMN;
         const lineY = HEIGHT - PAGE.topMarginIn * PT - line.row * LINE - BASELINE;
-        page.drawText(numStr, {
+        page.drawText(leftStr, {
           x: leftX,
           y: lineY,
           size: SIZE,
           font: courierBold,
         });
-        const rightX = 7.5 * PT - textColumns(numStr) * COLUMN;
-        page.drawText(numStr, {
-          x: rightX,
-          y: lineY,
-          size: SIZE,
-          font: courierBold,
-        });
+        if (!leftOnly) {
+          const rightX = 7.5 * PT - textColumns(numStr) * COLUMN;
+          page.drawText(numStr, {
+            x: rightX,
+            y: lineY,
+            size: SIZE,
+            font: courierBold,
+          });
+        }
       }
     }
   }

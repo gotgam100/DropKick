@@ -30,7 +30,12 @@ export type ScriptDocument = {
   sceneStart?: number;
   /** PDF·Word로 내보낼 때 막·장·씬 요약을 원고에 넣을지 (스크립트 설정). 저장에는 쓰지 않는다. */
   printOutline?: OutlinePrint;
+  /** 씬 번호 위치 (스크립트 설정). "both"면 양쪽에 숫자만, 그 밖에는 왼쪽 여백에만 "1.". 저장에는 쓰지 않는다. */
+  sceneNumbers?: SceneNumberSide;
 };
+
+/** 씬 번호를 양쪽(할리우드 촬영고)에 찍을지, 왼쪽에만 "1."로 찍을지 */
+export type SceneNumberSide = "both" | "left";
 
 const SCENE_NUMBER_SUFFIX = /\s*#[\w.\-]+#\s*$/;
 const STANDARD_SCENE_PREFIX = /^(INT|EXT|EST|INT\.?\/EXT|I\/E)[.\s]/i;

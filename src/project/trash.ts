@@ -4,6 +4,7 @@
  * 지운 문서·폴더·스크립트는 바로 없어지지 않고 여기로 온다. 내용(글)도 함께 project.json의 trash에 담아 두어,
  * 저장한 뒤에도 "되살리기"로 원래 폴더에 다시 넣을 수 있다. (실제 파일은 전처럼 저장할 때 맥 휴지통으로 간다)
  * 스크립트는 그 스크립트의 메모·수정고·스크립트 설정도 함께 담고, 수정고 폴더는 휴지통을 비울 때 맥 휴지통으로 보낸다.
+ * 수정고 하나만 버려도 여기로 온다(kind "revision"): 트리 항목이 아니라 되살리면 수정고 목록으로 돌아간다.
  */
 import type { ScriptNote } from "../editor/notes";
 import { parseNotes } from "../editor/notes";
@@ -13,6 +14,8 @@ import { findNode, uniqueName } from "./tree";
 import type { ViewPosition } from "./viewPositions";
 
 export type TrashItem = {
+  /** "revision"이면 수정고 하나 (node는 이름 표시용, 수정고 정보는 revisions[0]) */
+  kind?: "revision";
   /** 지운 항목(문서·폴더·스크립트). 안의 문서 file은 비워 둔다: 되살릴 때 새 자리에 맞춰 다시 정한다 */
   node: ProjectNode;
   /** 원래 있던 폴더 (null이면 맨 위) */
@@ -86,8 +89,27 @@ export function makeTrashItem(
   };
 }
 
+/** 수정고 하나를 휴지통에 담는다. 수정고 폴더는 그대로 두었다가 휴지통을 비울 때 맥 휴지통으로 보낸다. */
+export function makeRevisionTrashItem(meta: RevisionMeta, now: Date): TrashItem {
+  return {
+    kind: "revision",
+    node: { id: meta.id, type: "memo", name: meta.name, file: "" },
+    parentId: null,
+    index: 0,
+    deletedAt: now.toISOString(),
+    texts: {},
+    revisions: [meta],
+  };
+}
+
+/** 수정고 하나를 담은 휴지통 항목인지 */
+export function isRevisionTrash(item: TrashItem): boolean {
+  return item.kind === "revision";
+}
+
 /** 휴지통 항목 안의 문서들 (폴더면 안의 문서 모두) */
 export function trashDocs(item: TrashItem): DocNode[] {
+  if (item.kind === "revision") return [];
   return docsIn(item.node);
 }
 
@@ -209,7 +231,10 @@ export function parseTrash(value: unknown, treeIds: ReadonlySet<string>, scriptI
       const base = n.scriptId && !scriptIds.has(n.scriptId) ? (({ scriptId: _drop, ...rest }) => rest as ProjectNode)(n) : n;
       return base.type === "folder" ? { ...base, children: base.children.map(fixScope) } : base;
     };
+    const isRevision = r.kind === "revision";
+    if (isRevision && revisions.length !== 1) continue;
     items.push({
+      ...(isRevision ? { kind: "revision" as const } : {}),
       node: fixScope(node),
       parentId: typeof r.parentId === "string" ? r.parentId : null,
       index: typeof r.index === "number" && r.index >= 0 ? Math.floor(r.index) : 0,

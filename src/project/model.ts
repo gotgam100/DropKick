@@ -4,13 +4,14 @@
  *   드롭킥.dropkick/
  *   ├─ project.json        트리 순서, 문서 종류 (이 파일의 형식이 ProjectManifest)
  *   ├─ 시나리오.fountain
- *   ├─ 시놉시스.md
+ *   ├─ 기본 문서.md
  *   ├─ 인물/               트리의 폴더는 실제 폴더와 이름이 같다
  *   └─ 메모/
  *
  * 문서 내용은 각 파일에 있고, project.json은 순서와 종류만 기억한다.
  * project.json이 없거나 깨져도 폴더 안 파일로 트리를 다시 만들 수 있다.
  */
+import { DEFAULT_DOC_NAME, DEFAULT_DOC_TEXT } from "./defaultDoc";
 import { toFountain } from "../fountain/fountain";
 import type { ScriptLine } from "../editor/lineStyles";
 import { parseNotes, type ScriptNote } from "../editor/notes";
@@ -254,7 +255,7 @@ export function serializeManifest(manifest: ProjectManifest): string {
 
 export type NewProject = { manifest: ProjectManifest; texts: Map<string, string> };
 
-/** 새 프로젝트의 기본 트리: 개요(시놉시스, 3막 구조 양식), 메인 스크립트, 인물 설정, 메모, 기타 (수정고는 사이드바에 따로 있어 트리에 두지 않는다) */
+/** 새 프로젝트의 기본 트리: 개요(기본 문서, 3막 구조 양식), 메인 스크립트, 인물 설정, 메모, 기타 (수정고는 사이드바에 따로 있어 트리에 두지 않는다) */
 export const DEFAULT_FOLDERS_AFTER_SCRIPT = ["인물 설정", "메모", "기타"];
 export const SCRIPT_NAME = "메인 스크립트";
 
@@ -266,7 +267,7 @@ export const BLANK_SCRIPT_LINES: ScriptLine[] = [{ style: "action", text: "" }];
  */
 export function createProject(title: string, script?: { titlePage: string | null; lines: ScriptLine[] }): NewProject {
   const scriptId = newId("script");
-  const synopsisId = newId("synopsis");
+  const defaultDocId = newId("doc");
   const structureId = newId("structure");
   const folder = (name: string): FolderNode => ({ id: newId("folder"), type: "folder", name, children: [] });
   const manifest: ProjectManifest = {
@@ -280,7 +281,7 @@ export function createProject(title: string, script?: { titlePage: string | null
         type: "folder",
         name: "개요",
         children: [
-          { id: synopsisId, type: "synopsis", name: "시놉시스", file: "개요/시놉시스.md" },
+          { id: defaultDocId, type: "memo", name: DEFAULT_DOC_NAME, file: `개요/${DEFAULT_DOC_NAME}.md` },
           { id: structureId, type: "structure", name: "3막 구조 양식", file: "개요/3막 구조 양식.beats" },
         ],
       },
@@ -297,7 +298,7 @@ export function createProject(title: string, script?: { titlePage: string | null
     manifest,
     texts: new Map([
       [scriptId, scriptText],
-      [synopsisId, ""],
+      [defaultDocId, DEFAULT_DOC_TEXT],
       [structureId, serializeStructureBoard(createDefaultStructureBoard())],
     ]),
   };

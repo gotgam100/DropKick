@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { TrashAutoEmptyDays } from "../project/trash";
 import { limitCustomQuotes } from "../footer/quoteFlow";
+import { documentsFolder } from "../project/projectFolder";
+import packageMenuImage from "./images/package-menu.png";
+import packageFilesImage from "./images/package-files.png";
+import { Group, Info, Popup, Row, SettingsIcon, Switch, type IconName, type IconTone } from "./settingsUi";
 import { resetTips } from "../editor/writingHints";
 import { LINE_STYLES, STYLE_LABELS, type LineStyle } from "../editor/styles";
 import {
@@ -42,6 +46,25 @@ export function SettingsDialog({
   const [tipsReset, setTipsReset] = useState(false);
   const [tab, setTab] = useState<TabId>("view");
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  // 기본 저장 위치를 보여 주려고 문서 폴더 경로를 한 번 읽어 둔다
+  const [folders, setFolders] = useState({ documents: "" });
+  useEffect(() => {
+    void (async () => {
+      setFolders({ documents: await documentsFolder() });
+    })();
+  }, []);
+  const projectFolder = settings.projectFolder || folders.documents;
+  const chooseProjectFolder = async () => {
+    try {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const chosen = await open({ directory: true, multiple: false, title: "기본 저장 위치 고르기", defaultPath: projectFolder || undefined });
+      if (typeof chosen !== "string") return;
+      // 문서 폴더를 고르면 기본값(빈 글)으로 둔다
+      patch({ projectFolder: chosen.replace(/\/+$/, "") === folders.documents.replace(/\/+$/, "") ? "" : chosen });
+    } catch {
+      /* 앱 밖에서는 폴더 고르기 창을 열 수 없다 */
+    }
+  };
   const [position, setPosition] = useState({ x: 0, y: 0 });
 
   const dragRef = useRef<{
@@ -140,10 +163,18 @@ export function SettingsDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recording, settings]);
 
-  // 추가한 양식 JSON 파일로 내보내기
+  const TABS: { id: TabId; label: string; icon: IconName; tone: IconTone }[] = [
+    { id: "view", label: "화면", icon: "theme", tone: "blue" },
+    { id: "writing", label: "쓰기", icon: "pen", tone: "orange" },
+    { id: "shortcuts", label: "단축키", icon: "keyboard", tone: "purple" },
+    { id: "backup", label: "저장", icon: "backup", tone: "green" },
+  ];
+  const current = TABS.find((t) => t.id === tab) ?? TABS[0];
+  const backupChoices = Array.from(new Set([10, 15, 30, 50, 100, settings.backupKeepCount])).sort((a, b) => a - b);
+
   const content = (
     <div
-      className={`dialog settings-dialog ${isStandalone ? "settings-standalone-dialog" : ""}`}
+      className={`dialog settings-dialog settings-mac ${isStandalone ? "settings-standalone-dialog" : ""}`}
       role="dialog"
       aria-label="설정"
       style={{
@@ -151,334 +182,220 @@ export function SettingsDialog({
       }}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <header
-        className="settings-header"
-        onPointerDown={!isStandalone ? handlePointerDown : undefined}
-      >
-          <h2>설정</h2>
-          <div className="settings-tabs" role="tablist">
+      <nav className="settings-nav" aria-label="설정 메뉴" onPointerDown={!isStandalone ? handlePointerDown : undefined}>
+        <h2 className="settings-nav-title">설정</h2>
+        <div role="tablist" aria-orientation="vertical">
+          {TABS.map((t) => (
             <button
+              key={t.id}
               type="button"
               role="tab"
-              aria-selected={tab === "view"}
-              className={tab === "view" ? "active" : ""}
-              onClick={() => setTab("view")}
+              aria-selected={tab === t.id}
+              className={tab === t.id ? "settings-nav-item active" : "settings-nav-item"}
+              onClick={() => setTab(t.id)}
             >
-              화면
+              <SettingsIcon name={t.icon} tone={t.tone} />
+              {t.label}
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "writing"}
-              className={tab === "writing" ? "active" : ""}
-              onClick={() => setTab("writing")}
-            >
-              집필
+          ))}
+        </div>
+      </nav>
+
+      <div className="settings-main">
+        <header className="settings-main-head" onPointerDown={!isStandalone ? handlePointerDown : undefined}>
+          <h2>{current.label}</h2>
+          {!isStandalone && (
+            <button type="button" className="settings-close" aria-label="닫기" onClick={onClose}>
+              ×
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "shortcuts"}
-              className={tab === "shortcuts" ? "active" : ""}
-              onClick={() => setTab("shortcuts")}
-            >
-              단축키
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "backup"}
-              className={tab === "backup" ? "active" : ""}
-              onClick={() => setTab("backup")}
-            >
-              저장
-            </button>
-          </div>
+          )}
         </header>
 
         <div className="settings-body">
           {tab === "view" && (
             <div className="settings-section">
-              <h3 className="settings-group-title">모양</h3>
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>화면 테마</strong>
-                  <span>앱과 원고 종이의 밝기를 골라요.</span>
-                </div>
-                <div className="settings-seg-group">
-                  {(
-                    [
+              <Group title="모양">
+                <Row icon="theme" tone="blue" label="화면 테마">
+                  {(() => {
+                    const themes: { value: ThemeMode; label: string }[] = [
                       { value: "system", label: "맥 설정 따르기" },
-                      { value: "light", label: "밝은 모드" },
-                      { value: "dark", label: "어두운 모드" },
-                    ] as { value: ThemeMode; label: string }[]
-                  ).map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={settings.theme === opt.value ? "active" : ""}
-                      onClick={() => patch({ theme: opt.value })}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                      { value: "light", label: "밝게" },
+                      { value: "dark", label: "어둡게" },
+                    ];
+                    const at = Math.max(0, themes.findIndex((t) => t.value === settings.theme));
+                    return (
+                      <div className="settings-theme-slider" role="radiogroup" aria-label="화면 테마">
+                        <span className="settings-theme-knob" style={{ transform: `translateX(${at * 28}px)` }} aria-hidden="true" />
+                        {themes.map((t) => (
+                          <button
+                            key={t.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={settings.theme === t.value}
+                            aria-label={t.label}
+                            title={t.label}
+                            className="settings-theme-cell"
+                            onClick={() => patch({ theme: t.value })}
+                          >
+                            <span className={`settings-theme-dot swatch-${t.value}`} />
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </Row>
+                <Row icon="line" tone="blue" label="현재 줄 강조" info="커서가 있는 줄에 옅은 배경과 요소 이름표를 보여 줘요.">
+                  <Switch
+                    label="현재 줄 강조"
+                    checked={settings.highlightCurrentLine}
+                    onChange={(v) => patch({ highlightCurrentLine: v })}
+                  />
+                </Row>
+              </Group>
 
-              <label className="settings-toggle-row">
-                <div className="settings-item-label">
-                  <strong>현재 줄 강조 표시</strong>
-                  <span>커서가 있는 줄에 배경과 요소 이름표를 보여 줘요.</span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.highlightCurrentLine}
-                  onChange={(e) => patch({ highlightCurrentLine: e.target.checked })}
-                />
-              </label>
-
-              <h3 className="settings-group-title">도움</h3>
-              <div className="settings-toggle-row">
-                <div className="settings-item-label">
-                  <strong>요소 도움말</strong>
-                  <span>
-                    스크립트 작성 시 처음 쓰는 요소는 짧게 알려 줘요.{" "}
-                    <button
-                      type="button"
-                      className="settings-inline-link"
-                      onClick={() => {
-                        resetTips();
-                        setTipsReset(true);
-                      }}
-                    >
-                      {tipsReset ? "✓ 처음 알림이 다시 보여요" : "처음 알림 다시 보기"}
-                    </button>
-                  </span>
-                </div>
-                <input
-                  type="checkbox"
-                  aria-label="요소 도움말"
-                  checked={settings.showWritingHints}
-                  onChange={(e) => patch({ showWritingHints: e.target.checked })}
-                />
-              </div>
-
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <div className="settings-item-head">
-                    <strong>하단 명대사</strong>
-                    <input
-                      type="checkbox"
-                      aria-label="하단 명대사 보이기"
-                      checked={settings.showFooterQuotes}
-                      onChange={(e) => patch({ showFooterQuotes: e.target.checked })}
+              <Group title="도움">
+                <Row icon="hint" tone="teal" label="요소 도움말" info="스크립트 작성 시 처음 쓰는 요소는 짧게 알려 줘요. 상태 막대에 ⏎·Tab을 누르면 바뀔 요소도 보여 줘요.">
+                  <button
+                    type="button"
+                    className="settings-btn"
+                    title="이미 본 요소 알림을 다시 처음처럼 보여 줘요."
+                    disabled={tipsReset}
+                    onClick={() => {
+                      resetTips();
+                      setTipsReset(true);
+                    }}
+                  >
+                    {tipsReset ? "✓ 처음 알림 다시 보기" : "처음 알림 다시 보기"}
+                  </button>
+                  <Switch label="요소 도움말" checked={settings.showWritingHints} onChange={(v) => patch({ showWritingHints: v })} />
+                </Row>
+                <Row
+                  icon="quote"
+                  tone="teal"
+                  label="하단 명대사"
+                  info="출처: 한국영상자료원 한국영화박물관 기획전시 <대사극장: 한국영화를 만든 위대한 대사들>"
+                  sub="화면 아래에 한국 영화 명대사가 가끔 올라와요. 나만의 명대사를 적으면 함께 섞여 나와요."
+                  below={
+                    <textarea
+                      className="settings-custom-quotes"
+                      rows={2}
+                      value={settings.customQuotes}
+                      placeholder="나만의 명대사 (한 줄에 하나, 두 줄까지)"
+                      disabled={!settings.showFooterQuotes}
+                      aria-label="나만의 명대사"
+                      onChange={(e) => patch({ customQuotes: limitCustomQuotes(e.target.value) })}
                     />
-                  </div>
-                  <span>화면 아래에 한국 영화 명대사가 가끔 올라와요.</span>
-                  <span className="settings-source">출처: 한국영상자료원 한국영화박물관 기획전시 &lt;대사극장: 한국영화를 만든 위대한 대사들&gt; 중에서</span>
-                </div>
-                <div className="settings-item-label settings-custom-head">
-                  <span className="settings-subtitle">나만의 명대사</span>
-                  <span>두 줄까지, 줄마다 하나씩 적으면 적은 그대로 섞여 나와요.</span>
-                </div>
-                <textarea
-                  className="settings-custom-quotes"
-                  rows={2}
-                  value={settings.customQuotes}
-                  placeholder={'예: "살아있네!" <범죄와의 전쟁>'}
-                  disabled={!settings.showFooterQuotes}
-                  onChange={(e) => patch({ customQuotes: limitCustomQuotes(e.target.value) })}
-                />
-              </div>
+                  }
+                >
+                  <Switch label="하단 명대사" checked={settings.showFooterQuotes} onChange={(v) => patch({ showFooterQuotes: v })} />
+                </Row>
+              </Group>
             </div>
           )}
 
           {tab === "writing" && (
             <div className="settings-section">
-              <h3 className="settings-group-title">표지</h3>
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>표지 기본 작가 정보</strong>
-                  <span>새 프로젝트 표지에 이름과 연락처가 자동으로 채워져요.</span>
-                </div>
-                <div className="settings-fields-grid">
-                  <label className="dialog-field">
-                    <span>작가 이름</span>
-                    <input
-                      type="text"
-                      value={settings.defaultAuthor}
-                      placeholder="예: 홍길동"
-                      onChange={(e) => patch({ defaultAuthor: e.target.value })}
-                    />
-                  </label>
-                  <label className="dialog-field">
-                    <span>연락처</span>
-                    <textarea
-                      rows={2}
-                      value={settings.defaultContact}
-                      placeholder="예: writer@example.com / 010-0000-0000"
-                      onChange={(e) => patch({ defaultContact: e.target.value })}
-                    />
-                  </label>
-                </div>
-              </div>
+              <Group title="표지 기본값" info="새 프로젝트 표지에 이름과 연락처가 자동으로 채워져요.">
+                <Row icon="person" tone="orange" label="작가 이름">
+                  <input
+                    type="text"
+                    className="settings-input"
+                    aria-label="기본 작가 이름"
+                    value={settings.defaultAuthor}
+                    placeholder="예: 홍길동"
+                    onChange={(e) => patch({ defaultAuthor: e.target.value })}
+                  />
+                </Row>
+                <Row icon="contact" tone="orange" label="연락처">
+                  <input
+                    type="text"
+                    className="settings-input"
+                    aria-label="기본 연락처"
+                    value={settings.defaultContact}
+                    placeholder="예: writer@example.com"
+                    onChange={(e) => patch({ defaultContact: e.target.value })}
+                  />
+                </Row>
+              </Group>
 
-              <h3 className="settings-group-title">자동 완성 · 표시</h3>
-              <label className="settings-toggle-row">
-                <div className="settings-item-label">
-                  <strong>인물 이름 자동 완성</strong>
-                  <span>인물 줄에서 앞서 나온 이름을 추천해요.</span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.characterAutocomplete}
-                  onChange={(e) => patch({ characterAutocomplete: e.target.checked })}
-                />
-              </label>
-
-              <label className="settings-toggle-row">
-                <div className="settings-item-label">
-                  <strong>씬헤딩(장소) 자동 완성</strong>
-                  <span>씬헤딩에서 앞서 쓴 장소를 추천해요.</span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.sceneAutocomplete}
-                  onChange={(e) => patch({ sceneAutocomplete: e.target.checked })}
-                />
-              </label>
-
-              <label className="settings-toggle-row">
-                <div className="settings-item-label">
-                  <strong>원고 화면에 씬 번호 표시</strong>
-                  <span>씬헤딩 양옆에 씬 번호를 보여 줘요.</span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.showSceneNumbers}
-                  onChange={(e) => patch({ showSceneNumbers: e.target.checked })}
-                />
-              </label>
-
-              <h3 className="settings-group-title">줄바꿈</h3>
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>Enter 다음 요소</strong>
-                  <span>줄 끝에서 Enter를 누르면 다음 줄이 될 요소예요.</span>
-                </div>
-                <div className="settings-compact-grid">
-                  {LINE_STYLES.map((style) => (
-                    <div key={style} className="settings-compact-row">
-                      <span className="settings-compact-name">{STYLE_LABELS[style]}</span>
-                      <span className="settings-rule-arrow" aria-hidden="true">→</span>
-                      <select
-                        className="settings-select"
-                        aria-label={`${STYLE_LABELS[style]} 다음 요소`}
-                        value={settings.nextStyleOnEnter?.[style] ?? DEFAULT_NEXT_STYLE_RULES[style]}
-                        onChange={(e) => {
-                          const next = {
-                            ...(settings.nextStyleOnEnter ?? DEFAULT_NEXT_STYLE_RULES),
-                            [style]: e.target.value as LineStyle,
-                          };
-                          patch({ nextStyleOnEnter: next });
-                        }}
-                      >
-                        {LINE_STYLES.map((targetStyle) => (
-                          <option key={targetStyle} value={targetStyle}>
-                            {STYLE_LABELS[targetStyle]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ))}
-                </div>
-                <div className="settings-item-action-row">
-                  <button
-                    type="button"
-                    className="settings-btn-inline"
-                    onClick={() => patch({ nextStyleOnEnter: DEFAULT_NEXT_STYLE_RULES })}
-                  >
-                    기본값으로 복원
-                  </button>
-                </div>
-              </div>
+              <Group title="자동 완성 · 표시">
+                <Row icon="person" tone="orange" label="인물 이름 자동 완성">
+                  <Switch
+                    label="인물 이름 자동 완성"
+                    checked={settings.characterAutocomplete}
+                    onChange={(v) => patch({ characterAutocomplete: v })}
+                  />
+                </Row>
+                <Row icon="place" tone="orange" label="장소 자동 완성">
+                  <Switch label="장소 자동 완성" checked={settings.sceneAutocomplete} onChange={(v) => patch({ sceneAutocomplete: v })} />
+                </Row>
+                <Row icon="number" tone="orange" label="원고에 씬 번호 표시">
+                  <Switch label="원고에 씬 번호 표시" checked={settings.showSceneNumbers} onChange={(v) => patch({ showSceneNumbers: v })} />
+                </Row>
+              </Group>
             </div>
           )}
 
           {tab === "shortcuts" && (
             <div className="settings-section">
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>요소 단축키</strong>
-                  <span>⌘와 함께 눌러 줄의 요소를 바꿔요.</span>
-                </div>
-                <div className="settings-compact-grid">
+              <Group
+                title="요소 단축키 및 줄바꿈"
+                footer={
+                  <>
+                    <button type="button" className="settings-link" onClick={() => patch({ styleShortcuts: DEFAULT_STYLE_SHORTCUTS })}>
+                      단축키 기본값으로 복원
+                    </button>
+                    <button type="button" className="settings-link" onClick={() => patch({ nextStyleOnEnter: DEFAULT_NEXT_STYLE_RULES })}>
+                      줄바꿈 기본값으로 복원
+                    </button>
+                  </>
+                }
+              >
+                <div className="settings-style-table">
+                  <div className="settings-row settings-row-head">
+                    <div className="settings-row-main">
+                      <span className="settings-style-name">요소</span>
+                      <span className="settings-style-key">단축키</span>
+                      <span className="settings-style-next">
+                        줄바꿈 요소
+                        <Info text="줄바꿈 시 자동 변경되는 요소를 설정합니다." />
+                      </span>
+                    </div>
+                  </div>
                   {LINE_STYLES.map((style) => (
-                    <div key={style} className="settings-compact-row">
-                      <span className="settings-compact-name">{STYLE_LABELS[style]}</span>
-                      <span className="settings-cmd-prefix" aria-hidden="true">⌘</span>
-                      <select
-                        className="settings-select"
-                        aria-label={`${STYLE_LABELS[style]} 단축키`}
-                        value={settings.styleShortcuts?.[style] ?? `${LINE_STYLES.indexOf(style) + 1}`}
-                        onChange={(e) => {
-                          const next = {
-                            ...(settings.styleShortcuts ?? DEFAULT_STYLE_SHORTCUTS),
-                            [style]: e.target.value,
-                          };
-                          patch({ styleShortcuts: next });
-                        }}
-                      >
-                        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((k) => (
-                          <option key={k} value={k}>
-                            {k}
-                          </option>
-                        ))}
-                      </select>
+                    <div key={style} className="settings-row">
+                      <div className="settings-row-main">
+                        <span className="settings-style-name">{STYLE_LABELS[style]}</span>
+                        <span className="settings-style-key">
+                          <Popup
+                            label={`${STYLE_LABELS[style]} 단축키`}
+                            value={settings.styleShortcuts?.[style] ?? `${LINE_STYLES.indexOf(style) + 1}`}
+                            options={["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((k) => ({ value: k, label: `⌘${k}` }))}
+                            onChange={(k) => patch({ styleShortcuts: { ...(settings.styleShortcuts ?? DEFAULT_STYLE_SHORTCUTS), [style]: k } })}
+                          />
+                        </span>
+                        <span className="settings-style-next">
+                          <Popup
+                            label={`${STYLE_LABELS[style]} 다음 요소`}
+                            value={settings.nextStyleOnEnter?.[style] ?? DEFAULT_NEXT_STYLE_RULES[style]}
+                            options={LINE_STYLES.map((s) => ({ value: s, label: STYLE_LABELS[s] }))}
+                            onChange={(next) =>
+                              patch({ nextStyleOnEnter: { ...(settings.nextStyleOnEnter ?? DEFAULT_NEXT_STYLE_RULES), [style]: next as LineStyle } })
+                            }
+                          />
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
-                <div className="settings-item-action-row">
-                  <button
-                    type="button"
-                    className="settings-btn-inline"
-                    onClick={() => patch({ styleShortcuts: DEFAULT_STYLE_SHORTCUTS })}
-                  >
-                    기본값(⌘1~⌘7)으로 복원
-                  </button>
-                </div>
-              </div>
+              </Group>
 
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>화면 단축키</strong>
-                  <span>"바꾸기"를 누르고 새 키를 누르세요. 취소는 Esc예요.</span>
-                </div>
-                <div className="settings-compact-list">
-                  {APP_SHORTCUT_IDS.map((id) => (
-                    <div key={id} className="settings-compact-row">
-                      <span className="settings-compact-name">{APP_SHORTCUT_LABELS[id]}</span>
-                      <kbd className="settings-kbd">
-                        {recording === id ? "키를 누르세요…" : formatCombo(settings.appShortcuts[id])}
-                      </kbd>
-                      <button
-                        type="button"
-                        className="settings-btn-inline"
-                        onClick={() => {
-                          setShortcutError(null);
-                          setRecording(recording === id ? null : id);
-                        }}
-                      >
-                        {recording === id ? "취소" : "바꾸기"}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                {shortcutError && <p className="settings-shortcut-error" role="alert">{shortcutError}</p>}
-                <div className="settings-item-action-row">
+              <Group
+                title="화면 단축키"
+                footer={
                   <button
                     type="button"
-                    className="settings-btn-inline"
+                    className="settings-link"
                     onClick={() => {
                       setRecording(null);
                       setShortcutError(null);
@@ -487,174 +404,169 @@ export function SettingsDialog({
                   >
                     기본값으로 복원
                   </button>
-                </div>
-              </div>
+                }
+              >
+                {APP_SHORTCUT_IDS.map((id) => (
+                  <Row key={id} label={APP_SHORTCUT_LABELS[id]}>
+                    <kbd className="settings-kbd">{recording === id ? "키를 누르세요…" : formatCombo(settings.appShortcuts[id])}</kbd>
+                    <button
+                      type="button"
+                      className="settings-btn"
+                      onClick={() => {
+                        setShortcutError(null);
+                        setRecording(recording === id ? null : id);
+                      }}
+                    >
+                      {recording === id ? "취소" : "바꾸기"}
+                    </button>
+                  </Row>
+                ))}
+              </Group>
+              {shortcutError && (
+                <p className="settings-shortcut-error" role="alert">
+                  {shortcutError}
+                </p>
+              )}
             </div>
           )}
 
           {tab === "backup" && (
             <div className="settings-section">
-              <h3 className="settings-group-title">자동 저장 · 백업</h3>
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>자동 저장 간격</strong>
-                  <span>입력을 멈추고 자동으로 저장하기까지 기다리는 시간이에요.</span>
-                </div>
-                <div className="settings-seg-group">
-                  {(
-                    [
-                      { value: 3000, label: "3초 (기본)" },
-                      { value: 10000, label: "10초" },
-                      { value: 30000, label: "30초" },
-                      { value: 0, label: "끄기 (⌘S 수동)" },
-                    ] as { value: AutosaveInterval; label: string }[]
-                  ).map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={settings.autosaveDelayMs === opt.value ? "active" : ""}
-                      onClick={() => patch({ autosaveDelayMs: opt.value })}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>백업 보관 개수</strong>
-                  <span>프로젝트 안 모든 문서를 최근 몇 번까지 백업해 둘지 정해요. (최대 100개)</span>
-                </div>
-                <div className="settings-backup-control">
-                  <div className="settings-seg-group">
-                    {[15, 30, 50, 100].map((count) => (
-                      <button
-                        key={count}
-                        type="button"
-                        className={settings.backupKeepCount === count ? "active" : ""}
-                        onClick={() => patch({ backupKeepCount: count })}
-                      >
-                        {count === 30 ? "30개 (기본)" : `${count}개`}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="settings-backup-or">직접</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    aria-label="백업 보관 개수"
-                    className="settings-backup-number"
-                    value={settings.backupKeepCount}
-                    onChange={(e) => {
-                      const n = Math.max(1, Math.min(100, Number(e.target.value) || 1));
-                      patch({ backupKeepCount: n });
-                    }}
+              <Group title="자동 저장 · 백업">
+                <Row icon="clock" tone="green" label="자동 저장">
+                  <Popup
+                    label="자동 저장 간격"
+                    value={settings.autosaveDelayMs}
+                    options={
+                      [
+                        { value: 3000, label: "3초 뒤 (기본)" },
+                        { value: 10000, label: "10초 뒤" },
+                        { value: 30000, label: "30초 뒤" },
+                        { value: 0, label: "끄기" },
+                      ] as { value: AutosaveInterval; label: string }[]
+                    }
+                    onChange={(v) => patch({ autosaveDelayMs: v })}
                   />
-                  <span className="muted">개</span>
-                </div>
-              </div>
+                </Row>
+                <Row icon="backup" tone="green" label="백업 보관 개수">
+                  <Popup
+                    label="백업 보관 개수"
+                    value={settings.backupKeepCount}
+                    options={backupChoices.map((n) => ({ value: n, label: n === 30 ? "30개 (기본)" : `${n}개` }))}
+                    onChange={(n) => patch({ backupKeepCount: n })}
+                  />
+                </Row>
+                <Row icon="open" tone="green" label="마지막 프로젝트 자동 열기">
+                  <Switch
+                    label="마지막 프로젝트 자동 열기"
+                    checked={settings.openLastProjectOnStart}
+                    onChange={(v) => patch({ openLastProjectOnStart: v })}
+                  />
+                </Row>
+              </Group>
 
-              <label className="settings-toggle-row">
-                <div className="settings-item-label">
-                  <strong>마지막 프로젝트 자동 열기</strong>
-                  <span>앱을 켤 때 마지막으로 작업하던 프로젝트를 열어요. 끄면 늘 새 프로젝트로 시작해요.</span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.openLastProjectOnStart}
-                  onChange={(e) => patch({ openLastProjectOnStart: e.target.checked })}
+              <Group title="프로젝트 파일">
+                <Row
+                  icon="open"
+                  tone="green"
+                  label="기본 저장 위치"
+                  below={
+                    <button
+                      type="button"
+                      className="settings-path-btn"
+                      title={projectFolder ? `${projectFolder}\n눌러서 다른 폴더 고르기` : "눌러서 다른 폴더 고르기"}
+                      onClick={chooseProjectFolder}
+                    >
+                      <span className="settings-path-text">{projectFolder || "문서 폴더"}</span>
+                      <span className="settings-path-action">변경…</span>
+                    </button>
+                  }
                 />
-              </label>
+                <Row
+                  icon="package"
+                  tone="green"
+                  label="프로젝트 안의 파일"
+                  sub="프로젝트(.dropkick)는 Finder에서 파일 하나로 보이지만, 안에는 여러 파일이 들어 있어요."
+                  below={
+                    <div className="settings-package-steps">
+                      <figure>
+                        <img src={packageMenuImage} alt="Finder에서 .dropkick 파일을 우클릭한 메뉴의 패키지 내용 보기" />
+                        <figcaption>
+                          <b>1</b> Finder에서 <b>제목.dropkick</b>을 우클릭하고 <b>패키지 내용 보기</b>
+                        </figcaption>
+                      </figure>
+                      <figure>
+                        <img src={packageFilesImage} alt="패키지 안의 개요·기타·메모·인물 설정 폴더와 메인 스크립트.fountain, project.json" />
+                        <figcaption>
+                          <b>2</b> 사이드바 모양 그대로 폴더와 파일이 들어 있어요. 원고는 <code>.fountain</code>, 문서는{" "}
+                          <code>.md</code>, 프로젝트 정보는 <code>project.json</code>
+                        </figcaption>
+                      </figure>
+                    </div>
+                  }
+                />
+              </Group>
 
-              <h3 className="settings-group-title">휴지통</h3>
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>휴지통 자동 비우기</strong>
-                  <span>휴지통에 버린 문서를 얼마나 보관할지 정해요.</span>
-                </div>
-                <div className="settings-seg-group">
-                  {(
-                    [
-                      { value: 0, label: "비울 때까지 보관" },
-                      { value: 7, label: "7일 뒤" },
-                      { value: 30, label: "30일 뒤 (기본)" },
-                    ] as { value: TrashAutoEmptyDays; label: string }[]
-                  ).map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={settings.trashAutoEmptyDays === opt.value ? "active" : ""}
-                      onClick={() => patch({ trashAutoEmptyDays: opt.value })}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <Group title="휴지통">
+                <Row icon="trash" tone="green" label="자동 비우기">
+                  <Popup
+                    label="휴지통 자동 비우기"
+                    value={settings.trashAutoEmptyDays}
+                    options={
+                      [
+                        { value: 0, label: "비울 때까지 보관" },
+                        { value: 7, label: "7일 뒤" },
+                        { value: 30, label: "30일 뒤 (기본)" },
+                      ] as { value: TrashAutoEmptyDays; label: string }[]
+                    }
+                    onChange={(v) => patch({ trashAutoEmptyDays: v })}
+                  />
+                </Row>
+              </Group>
 
-              <h3 className="settings-group-title">되돌리기 · 초기화</h3>
-              <div className="settings-item">
-                <div className="settings-item-label">
-                  <strong>설정만 기본값으로 되돌리기</strong>
-                  <span>양식과 프로젝트는 그대로 두고 설정만 되돌려요.</span>
-                </div>
-                <div className="settings-inline-actions">
-                  <button type="button" onClick={() => onChangeSettings(DEFAULT_SETTINGS)}>
-                    설정 기본값 복원
+              <Group title="되돌리기 · 초기화">
+                <Row icon="undo" tone="green" label="설정만 기본값으로" info="양식과 프로젝트는 그대로 두고 설정만 처음 값으로 되돌려요.">
+                  <button type="button" className="settings-btn" onClick={() => onChangeSettings(DEFAULT_SETTINGS)}>
+                    되돌리기
                   </button>
-                </div>
-              </div>
-
-              <div className="settings-item settings-danger-box">
-                <div className="settings-item-label">
-                  <strong>프로그램 전체 초기화</strong>
-                  <span>
-                    설정·추가한 양식·최근 기록을 모두 지우고 처음 설치한 상태로 돌아가요. 저장해 둔{" "}
-                    <code>.dropkick</code> 프로젝트 파일은 지워지지 않아요.
-                  </span>
-                </div>
-                {confirmResetAll ? (
-                  <div className="settings-reset-confirm">
-                    <span>정말 프로그램을 처음 상태로 초기화할까요?</span>
-                    <button
-                      type="button"
-                      className="danger-solid"
-                      onClick={async () => {
-                        setConfirmResetAll(false);
-                        await onFullResetApp();
-                      }}
-                    >
-                      전체 초기화 실행
+                </Row>
+                <Row
+                  icon="warning"
+                  tone="green"
+                  danger
+                  label="프로그램 전체 초기화"
+                  info="설정·추가한 양식·최근 기록을 모두 지우고 처음 설치한 상태로 돌아가요."
+                  below={<span className="settings-row-note">저장해 둔 .dropkick 프로젝트 파일은 지워지지 않아요.</span>}
+                >
+                  {confirmResetAll ? (
+                    <>
+                      <button type="button" className="settings-btn" onClick={() => setConfirmResetAll(false)}>
+                        취소
+                      </button>
+                      <button
+                        type="button"
+                        className="settings-btn danger-solid"
+                        onClick={async () => {
+                          setConfirmResetAll(false);
+                          await onFullResetApp();
+                        }}
+                      >
+                        정말 초기화
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="settings-btn danger" onClick={() => setConfirmResetAll(true)}>
+                      초기화…
                     </button>
-                    <button type="button" onClick={() => setConfirmResetAll(false)}>
-                      취소
-                    </button>
-                  </div>
-                ) : (
-                  <div className="settings-inline-actions">
-                    <button
-                      type="button"
-                      className="danger"
-                      onClick={() => setConfirmResetAll(true)}
-                    >
-                      프로그램 전체 초기화…
-                    </button>
-                  </div>
-                )}
-              </div>
+                  )}
+                </Row>
+              </Group>
             </div>
           )}
         </div>
-
-        <div className="dialog-actions">
-          <button type="button" className="primary" onClick={onClose}>
-            닫기
-          </button>
-        </div>
       </div>
-    );
+    </div>
+  );
 
     if (isStandalone) {
       return content;

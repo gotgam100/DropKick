@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactSettings, parseScriptSettings, sceneStartOf } from "./scriptSettings";
+import { compactSettings, parseScriptSettings, sceneNumberSideOf, sceneStartOf } from "./scriptSettings";
 
 describe("스크립트 설정", () => {
   it("첫 씬 번호는 기본 1이고, 잘못된 값은 1로 본다", () => {
@@ -38,5 +38,14 @@ describe("스크립트 설정", () => {
       new Set(["s1", "s2"]),
     );
     expect(parsed).toEqual({ s1: { printSections: true } });
+  });
+
+  it("씬 번호 위치: 기본은 왼쪽만, 양쪽일 때만 저장하고 읽는다", () => {
+    expect(sceneNumberSideOf(undefined)).toBe("left");
+    expect(compactSettings({ sceneNumbers: "left" })).toBeUndefined();
+    expect(compactSettings({ sceneNumbers: "both" })).toEqual({ sceneNumbers: "both" });
+    const parsed = parseScriptSettings({ s1: { sceneNumbers: "both" }, s2: { sceneNumbers: "right" } }, new Set(["s1", "s2"]));
+    expect(parsed).toEqual({ s1: { sceneNumbers: "both" } });
+    expect(sceneNumberSideOf(parsed.s1)).toBe("both");
   });
 });

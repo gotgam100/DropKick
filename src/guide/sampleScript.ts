@@ -145,7 +145,7 @@ export const SAMPLE_KOREAN_SCRIPT_FOUNTAIN = `Title: 잃어버린 외장하드�
 
 > Fade out.
 
-.실내. 잃어버린 세계 - 알수없음 #2#
+.실내. 잃어버린 세계 - 저녁 #2#
 
 바닥으로 떨어지는 소리가 먼저 들리고. 힘겹게 몸을 일으킨 미숙. 무언가 이상하다.
 
