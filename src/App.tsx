@@ -45,6 +45,7 @@ import { ExportDialog } from "./export/ExportDialog";
 import { NoteDialog } from "./editor/NoteDialog";
 import { nextRevisionName, settingsDocs } from "./revisions/revisions";
 import { useUpdater } from "./update/useUpdater";
+import { UpdateDialog } from "./update/UpdateDialog";
 import { StatsPanel } from "./panels/StatsPanel";
 import { lineOfOffset } from "./editor/notes";
 import {
@@ -813,7 +814,7 @@ function App() {
   }, []);
 
   // 자동 업데이트: 설치 전에 작업을 저장한다.
-  useUpdater({
+  const updater = useUpdater({
     prepare: project.prepareToClose,
     notify: (text) => setNotice(text ? { text, key: Date.now() } : null),
   });
@@ -1879,6 +1880,17 @@ function App() {
             project.exportBundle(exportFormat, { script, docIds, reveal })
           }
           onClose={() => setExportFormat(null)}
+        />
+      )}
+
+      {updater.offer && (
+        <UpdateDialog
+          version={updater.offer.version}
+          currentVersion={updater.offer.currentVersion}
+          notes={updater.offer.notes}
+          progress={updater.progress}
+          onInstall={() => void updater.install()}
+          onLater={updater.later}
         />
       )}
 
