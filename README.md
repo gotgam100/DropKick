@@ -103,10 +103,9 @@
 
 | 항목 | 사양 및 환경 |
 |:---|:---|
-| **지원 OS** | **macOS 13 (Ventura)** 이상 |
-| **지원 아키텍처** | **Apple Silicon** 및 **Intel** 맥 (Universal 바이너리) |
+| **지원 사항** | macOS 13 (Ventura) 이상 · Apple Silicon / 인텔
+| **권장 사항** | macOS 14 (Sonoma) 이상. 화면의 한글 줄바꿈이 PDF와 똑같이 맞습니다.
 | **보안 검증** | **Apple 공식 공증(Notarized)** 완료 |
-| **최신 버전** | [**최신 버전 바로 가기**](https://github.com/gotgam100/DropKick/releases/latest) |
 
 </div>
 
