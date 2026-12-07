@@ -1,17 +1,35 @@
 /**
- * 문서 스타일 말고 앱 전체에서 쓰는 단축키 (사이드바, 통계, 화면 나누기, 집중 모드, 가이드).
+ * 문서 스타일 말고 앱 전체에서 쓰는 단축키 (사이드바, 통계, 화면 나누기, 3막 구조, 스크립트 설정, 집중 모드, 가이드).
+ * 화면 단축키는 ⌥⌘+숫자 줄에 모았다. PDF(⌘P)·화면 비율(⌘= ⌘- ⌘0)은 메뉴 단축키라 바꿀 수 없다(`FIXED_SHORTCUTS`).
  * 키 조합은 "Alt+Cmd+1"처럼 글자로 저장한다. ⌥를 누르면 글자가 바뀌므로 key가 아니라 code로 읽는다.
  */
 
-export type AppShortcutId = "toggleSidebar" | "toggleStats" | "toggleSplit" | "toggleFocus" | "openGuide";
+export type AppShortcutId =
+  | "toggleSidebar"
+  | "toggleStats"
+  | "toggleSplit"
+  | "toggleStructure"
+  | "scriptSettings"
+  | "toggleFocus"
+  | "openGuide";
 export type AppShortcuts = Record<AppShortcutId, string>;
 
-export const APP_SHORTCUT_IDS: readonly AppShortcutId[] = ["toggleSidebar", "toggleStats", "toggleSplit", "toggleFocus", "openGuide"];
+export const APP_SHORTCUT_IDS: readonly AppShortcutId[] = [
+  "toggleSidebar",
+  "toggleStats",
+  "toggleSplit",
+  "toggleStructure",
+  "scriptSettings",
+  "toggleFocus",
+  "openGuide",
+];
 
 export const APP_SHORTCUT_LABELS: Record<AppShortcutId, string> = {
   toggleSidebar: "사이드바 보기/숨기기",
   toggleStats: "통계 보기/숨기기",
   toggleSplit: "화면 나누기 켜기/끄기",
+  toggleStructure: "3막 구조 열기/닫기",
+  scriptSettings: "스크립트 설정",
   toggleFocus: "집중 모드 켜기/끄기",
   openGuide: "시나리오 작성 가이드",
 };
@@ -20,14 +38,27 @@ export const DEFAULT_APP_SHORTCUTS: AppShortcuts = {
   toggleSidebar: "Alt+Cmd+1",
   toggleStats: "Alt+Cmd+2",
   toggleSplit: "Alt+Cmd+3",
+  toggleStructure: "Alt+Cmd+4",
+  scriptSettings: "Alt+Cmd+,",
   toggleFocus: "Shift+Cmd+F",
   openGuide: "Shift+Cmd+/",
 };
+
+/** 메뉴에 걸려 있어 바꿀 수 없는 단축키 (설정 창 표와 도구 말풍선에 보인다) */
+export const FIXED_SHORTCUTS: readonly { label: string; keys: string }[] = [
+  { label: "PDF 내보내기", keys: "⌘P" },
+  { label: "화면 확대 · 축소", keys: "⌘+ / ⌘-" },
+  { label: "기본 크기 (100%)", keys: "⌘0" },
+  { label: "찾기 · 바꾸기", keys: "⌘F" },
+  { label: "설정", keys: "⌘," },
+];
 
 /** 메뉴나 편집기가 이미 쓰고 있어서 지정할 수 없는 조합 */
 const RESERVED = new Set([
   "Cmd+N", "Cmd+O", "Cmd+S", "Shift+Cmd+S", "Cmd+W", "Cmd+P", "Cmd+F", "Cmd+Q", "Cmd+,",
   "Cmd+Z", "Shift+Cmd+Z", "Cmd+X", "Cmd+C", "Cmd+V", "Cmd+A", "Cmd+H", "Cmd+M",
+  // 화면 비율, 글자 꾸밈(굵게·기울임·밑줄·가운데), 들여쓰기·내어쓰기
+  "Cmd+=", "Cmd+-", "Cmd+0", "Cmd+B", "Cmd+I", "Cmd+U", "Cmd+E", "Cmd+]", "Cmd+[",
 ]);
 
 /** 키보드 이벤트의 물리 키(code)를 한 글자 이름으로 */

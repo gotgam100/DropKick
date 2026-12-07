@@ -177,6 +177,7 @@ body {
 }
 
 .toolbar {
+  position: relative;
   display: flex;
   align-items: stretch;
   height: 40px;
@@ -205,18 +206,68 @@ body {
   border-right: 1px solid var(--border);
 }
 
-/* 가운데: 원고 위에 스타일 버튼을 가운데 정렬 */
-.toolbar-center {
+/*
+ * 사이드바 오른쪽 영역: [같은 폭 빈칸 | 요소 버튼 | 같은 폭 도구 칸]
+ * 양쪽 칸이 늘 같은 폭이라 요소 버튼은 도구 수와 상관없이 가운데에 있다.
+ * 창이 좁아지면 양쪽 칸이 줄어 도구부터 가려지고(왼쪽 도구부터, ⋮는 끝까지 남음) 요소 버튼은 그대로 남는다.
+ */
+.toolbar-main {
   flex: 1;
-  justify-content: center;
-  padding: 0 12px;
-  overflow-x: auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  /* 원고 칸의 스크롤 막대만큼 비워서, 요소 버튼이 원고 종이의 가운데에 오게 (App.tsx deskScrollbar) */
+  padding-right: var(--desk-scrollbar, 0px);
 }
 
-.toolbar-right {
-  flex-shrink: 0;
-  justify-content: flex-end;
+/*
+ * 사이드바를 닫으면 원고 종이는 창 전체의 가운데라, 왼쪽 버튼이 자리를 차지하지 않게 겹쳐 두고
+ * 양쪽 칸에 같은 최소 폭(왼쪽 버튼 폭)을 줘서 요소 버튼이 왼쪽 버튼과 겹치지 않게 한다.
+ */
+.toolbar:not(.with-sidebar) .toolbar-left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+}
+
+.toolbar:not(.with-sidebar) .toolbar-main {
+  grid-template-columns: minmax(var(--toolbar-left-room, 140px), 1fr) auto minmax(var(--toolbar-left-room, 140px), 1fr);
+}
+
+.toolbar-balance {
+  min-width: 0;
+}
+
+.toolbar-center {
+  justify-content: center;
   padding: 0 12px;
+}
+
+/*
+ * 도구 칸: 오른쪽부터 채운다(row-reverse, 그래서 화면에는 DOM 순서를 거꾸로 넣는다).
+ * 다 들어가지 않는 도구는 반쯤 잘려 보이지 않게 다음 줄로 넘겨 숨긴다 (⋮가 가장 오른쪽이라 끝까지 남는다).
+ */
+.toolbar-right {
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: 40px;
+  padding: 6px 8px 0 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.toolbar-right > * {
+  flex-shrink: 0;
+}
+
+/* 도구 막대 편집(⋮)은 다른 버튼보다 좁게 */
+.toolbar .style-button.icon-button.toolbar-more-button {
+  padding-left: 2px;
+  padding-right: 2px;
 }
 
 .style-button {
@@ -238,6 +289,17 @@ body {
 .style-button.icon-button {
   padding-left: 8px;
   padding-right: 8px;
+}
+
+/* 도구 막대 버튼은 안쪽 여백을 조금 줄여 촘촘하게 (요소 10→8px, 아이콘 8→6px. 버튼 사이 간격 4px은 그대로) */
+.toolbar .style-button {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.toolbar .style-button.icon-button {
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .style-button .toolbar-icon {
@@ -308,6 +370,19 @@ body {
   z-index: 1;
   background: var(--paper);
   pointer-events: none;
+}
+
+/*
+ * 원고 편집기의 선택은 scriptSelection.ts가 글자 자리만 직접 칠한다.
+ * 웹뷰의 기본 선택(줄 상자·빈 줄·장식까지 칠함)은 투명하게 감춘다.
+ */
+.paper .cm-editor.own-selection .cm-content::selection,
+.paper .cm-editor.own-selection .cm-content ::selection {
+  background: transparent !important;
+}
+
+.paper .cm-editor.own-selection .dk-selection {
+  background: var(--selection);
 }
 
 .paper .pb-number-bottom::selection,
@@ -458,10 +533,16 @@ body {
   color: var(--muted);
 }
 
-/* 액션·대사·씬 요약은 어절을 지키지 않고 줄 끝까지 채운 뒤 글자 단위로 줄을 바꾼다 (paginate.ts CHAR_WRAP_STYLES, metrics.ts wrapChars) */
+/*
+ * 액션·대사·씬 요약은 어절을 지키지 않고 줄 끝까지 채운 뒤 글자 단위로 줄을 바꾼다 (paginate.ts CHAR_WRAP_STYLES, metrics.ts wrapChars)
+ * white-space: CodeMirror 기본값(break-spaces)은 줄 끝에 못 들어간 띄어쓰기를 다음 줄 맨 앞으로 넘겨서
+ * 다음 줄이 한 칸 들여 쓴 것처럼 보이고 그 뒤 줄바꿈이 PDF와 어긋났다. pre-wrap은 띄어쓰기를 줄 끝에 걸어 둔다 (wrapChars와 같음).
+ * 어절 단위 요소(wrapText)는 break-spaces 규칙에 맞춰 계산하므로 그대로 둔다.
+ */
 .paper .cm-line.sl-action,
 .paper .cm-line.sl-dialogue,
 .paper .cm-line.sl-synopsis {
+  white-space: pre-wrap;
   word-break: break-all;
   line-break: anywhere;
 }
@@ -477,7 +558,7 @@ body {
 
 /*
  * 왼쪽 표시: 막·시퀀스는 세로선 대신 사이드바처럼 네모 안에 "막"·"시퀀스"를 늘 보여 준다
- * (막은 주황, 이름 있는 막은 그 막의 담당색, 시퀀스는 무채색 --sequence). 커서 줄 이름표는 따로 띄우지 않는다.
+ * (이름을 정하지 않은 막은 무채색(글자색), 이름 있는 막은 그 막의 담당색, 시퀀스는 무채색 --sequence). 커서 줄 이름표는 따로 띄우지 않는다.
  * 씬 요약은 회색 세로선: 줄을 선 자리(글머리 0.14in 왼쪽)까지 넓히고 그만큼 안쪽 여백을 줘서
  * 글자 자리와 줄바꿈 폭은 그대로 두고, 선은 줄 배경으로 그린다. ::before는 커서 줄 이름표에 쓴다.
  * (::after를 따로 두면 맥의 웹뷰에서 줄바꿈된 둘째 줄이 오른쪽으로 밀리는 일이 있어 쓰지 않는다)
@@ -500,7 +581,7 @@ body {
 /* 막·시퀀스 줄 뒤에 옅은 배경 띠: 줄을 좌우로 조금 넓히고 같은 만큼 안쪽 여백을 줘서 글자 자리·줄바꿈 폭은 그대로 */
 .paper .cm-line.sl-act,
 .paper .cm-line.sl-chapter {
-  --band: color-mix(in srgb, var(--caret) 10%, transparent);
+  --band: color-mix(in srgb, var(--ink) 7%, transparent);
   margin: 0 -6px;
   padding-left: 6px;
   padding-right: 6px;
@@ -518,7 +599,8 @@ body {
 .paper .cm-line.sl.sl-act::before,
 .paper .cm-line.sl.sl-chapter::before {
   content: "막";
-  --tag: var(--caret);
+  /* 아직 1막·2막 전반… 이름을 정하지 않은 막은 무채색(글자색). 이름이 정해지면 그 막 색 (.sl-phase) */
+  --tag: var(--ink);
   position: absolute;
   /* 배경 띠와 같은 높이: 위 빈 줄 자리 아래부터 줄 끝까지 (두 줄로 바뀐 막 제목도 함께) */
   top: var(--gap);
@@ -552,7 +634,7 @@ body {
 
 .paper .cm-line.sl-act {
   font-weight: 700;
-  color: var(--caret);
+  color: var(--ink);
 }
 
 /* 이름 있는 막(1막·2막 전반·2막 후반·3막): 글자와 표시를 그 막의 담당색으로 (scriptView.ts actPhaseLine) */
@@ -952,6 +1034,17 @@ body {
  */
 :where(.titlebar, .toolbar, .project-tree, .statusbar, .tree-menu, .pane-header) {
   font-weight: 600;
+}
+
+/* 라이트 모드는 밝은 바탕에서 더 두꺼워 보여서 보통 글씨만 조금 가늘게 (따로 정한 굵기는 그대로) */
+:where(:root[data-theme="light"]) :where(.titlebar, .toolbar, .project-tree, .statusbar, .tree-menu, .pane-header) {
+  font-weight: 500;
+}
+
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) :where(.titlebar, .toolbar, .project-tree, .statusbar, .tree-menu, .pane-header) {
+    font-weight: 500;
+  }
 }
 
 :where(.titlebar, .toolbar, .project-tree, .statusbar, .tree-menu, .pane-header) :where(button, input, kbd, select) {

@@ -11,6 +11,7 @@ import {
   APP_SHORTCUT_IDS,
   APP_SHORTCUT_LABELS,
   DEFAULT_APP_SHORTCUTS,
+  FIXED_SHORTCUTS,
   checkAppShortcut,
   comboFromEvent,
   formatCombo,
@@ -370,7 +371,7 @@ export function SettingsDialog({
                           <Popup
                             label={`${STYLE_LABELS[style]} 단축키`}
                             value={settings.styleShortcuts?.[style] ?? `${LINE_STYLES.indexOf(style) + 1}`}
-                            options={["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((k) => ({ value: k, label: `⌘${k}` }))}
+                            options={["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => ({ value: k, label: `⌘${k}` }))}
                             onChange={(k) => patch({ styleShortcuts: { ...(settings.styleShortcuts ?? DEFAULT_STYLE_SHORTCUTS), [style]: k } })}
                           />
                         </span>
@@ -427,6 +428,14 @@ export function SettingsDialog({
                   {shortcutError}
                 </p>
               )}
+
+              <Group title="메뉴 단축키">
+                {FIXED_SHORTCUTS.map((s) => (
+                  <Row key={s.label} label={s.label}>
+                    <kbd className="settings-kbd">{s.keys}</kbd>
+                  </Row>
+                ))}
+              </Group>
             </div>
           )}
 

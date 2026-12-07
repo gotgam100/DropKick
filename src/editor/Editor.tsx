@@ -6,6 +6,7 @@ import { openSearchPanel, searchKeymap } from "@codemirror/search";
 import { koreanSearchPhrases } from "./searchPhrases";
 import { searchPanelDrag } from "./searchPanelDrag";
 import { paperTheme } from "./theme";
+import { scriptSelection } from "./scriptSelection";
 import {
   characterNames,
   createScriptState,
@@ -469,6 +470,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(
       scriptEditing(),
       scriptNotes((id) => onNoteOpenRef.current(id)),
       pageBreaks(),
+      scriptSelection(),
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
       paperTheme,
       EditorView.updateListener.of((update) => {

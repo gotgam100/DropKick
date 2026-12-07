@@ -53,7 +53,7 @@ export function markdownToBlocks(markdown: string): ExtraBlock[] {
   return blocks;
 }
 
-/** 3막 구조 보드를 막마다 '단계 / 요약' 표로 만든다. (카드에 등록한 씬은 담지 않는다) */
+/** 3막 구조 보드를 막마다 '단계 / 메모' 표로 만든다. (카드에 등록한 씬은 담지 않는다) */
 export function structureToBlocks(text: string): ExtraBlock[] {
   const board = parseStructureBoard(text);
   const blocks: ExtraBlock[] = [];
@@ -68,7 +68,7 @@ export function structureToBlocks(text: string): ExtraBlock[] {
     if (rows.length === 0) {
       blocks.push({ kind: "paragraph", text: "(단계 없음)" });
     } else {
-      blocks.push({ kind: "table", header: ["#", "단계", "요약"], widths: [7, 28, 65], rows });
+      blocks.push({ kind: "table", header: ["#", "단계", "메모"], widths: [7, 28, 65], rows });
     }
   }
   return blocks;

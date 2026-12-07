@@ -46,6 +46,8 @@ type Props = {
   onRename: (id: string, name: string) => void;
   /** 스크립트를 복제해 새 버전으로 만든다. 새 스크립트의 id를 돌려준다. */
   onDuplicateScript?: (id: string) => string | null;
+  /** 스크립트 설정 창 열기 (그 스크립트로 바꾼 뒤). 스크립트 줄의 ⚙와 우클릭 메뉴 */
+  onScriptSettings?: (id: string) => void;
   /** 구분선 추가(우클릭 "+ 구분선"). afterId가 있으면 그 항목 바로 뒤에 둔다. */
   onAddDivider?: (parentId: string | null, afterId?: string) => void;
   /** 문서·폴더를 볼 스크립트를 정한다. scriptId가 없으면 모든 스크립트에서 보인다. */
@@ -147,6 +149,7 @@ export function ProjectTree(props: Props) {
     onCreatePreset,
     onRename,
     onDuplicateScript,
+    onScriptSettings,
     onAddDivider,
     onSetScope,
     onRemove,
@@ -822,6 +825,26 @@ export function ProjectTree(props: Props) {
               </span>
             )}
             {dirtyDocIds.has(node.id) && <span className="tree-dirty" title="저장하지 않은 변경 사항" />}
+            {node.type === "script" && onScriptSettings && renaming !== node.id && !hiddenIds.has(node.id) && (
+              <button
+                type="button"
+                className="tree-plus tree-script-settings"
+                title="스크립트 설정 (표지, 씬 번호, 워터마크)"
+                aria-label={`${node.name} 스크립트 설정`}
+                onMouseDown={(e) => e.preventDefault()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onScriptSettings(node.id);
+                }}
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden="true">
+                  <path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7" />
+                  <circle cx="10.5" cy="4.5" r="1.5" />
+                  <circle cx="5.5" cy="11.5" r="1.5" />
+                </svg>
+              </button>
+            )}
             {isFolder && renaming !== node.id && (
               <button
                 type="button"
@@ -1234,6 +1257,18 @@ export function ProjectTree(props: Props) {
                         }}
                       >
                         아이콘 변경…
+                      </button>
+                    )}
+                    {menu.node.type === "script" && onScriptSettings && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onScriptSettings(menu.node!.id);
+                          setMenu(null);
+                        }}
+                      >
+                        스크립트 설정…
                       </button>
                     )}
                     {menu.node.type === "script" && onDuplicateScript && (

@@ -71,6 +71,9 @@ import { PaneHeader } from "./split/PaneHeader";
 import { FooterQuote } from "./footer/FooterQuote";
 import { SplitDivider } from "./split/SplitDivider";
 import { useElementWidth } from "./split/useElementWidth";
+import { ToolbarEditor } from "./toolbar/ToolbarEditor";
+import { ZoomPopover } from "./toolbar/ZoomPopover";
+import { loadToolbar, normalizeToolbar, saveToolbar, visibleTools, type ToolEntry, type ToolId } from "./toolbar/toolbarTools";
 import "./App.css";
 import "./panels/panels.css";
 
@@ -130,7 +133,11 @@ type PresetModalState = {
 };
 
 /** 툴바 오른쪽의 아이콘 버튼 그림 */
-function ToolbarIcon({ kind }: { kind: "settings" | "focus" | "guide" | "split" | "stats" | "sidebar" | "template" }) {
+function ToolbarIcon({
+  kind,
+}: {
+  kind: "settings" | "focus" | "guide" | "split" | "stats" | "sidebar" | "template" | "pdf" | "structure" | "zoom" | "more";
+}) {
   return (
     <svg
       className="toolbar-icon"
@@ -176,10 +183,37 @@ function ToolbarIcon({ kind }: { kind: "settings" | "focus" | "guide" | "split" 
         </>
       )}
       {kind === "stats" && <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />}
+      {kind === "pdf" && (
+        <>
+          <path d="M3.5 2h6l3 3v9h-9z" />
+          <path d="M9.5 2v3h3M8 6.5v5M5.8 9.5 8 11.7l2.2-2.2" />
+        </>
+      )}
+      {kind === "structure" && (
+        <>
+          <rect x="2" y="3" width="12" height="10" rx="1.5" />
+          <path d="M5.8 3v10M10.2 3v10" />
+        </>
+      )}
+      {kind === "zoom" && (
+        <>
+          <circle cx="7" cy="7" r="4.5" />
+          <path d="M10.3 10.3 14 14M5 7h4M7 5v4" />
+        </>
+      )}
+      {kind === "more" && (
+        <>
+          <circle cx="8" cy="3.2" r="0.9" fill="currentColor" stroke="none" />
+          <circle cx="8" cy="8" r="0.9" fill="currentColor" stroke="none" />
+          <circle cx="8" cy="12.8" r="0.9" fill="currentColor" stroke="none" />
+        </>
+      )}
+      {/* 작성 가이드: 도움말 표시 (동그라미 안 ?) */}
       {kind === "guide" && (
         <>
-          <path d="M2 3.2c1.9-.7 4-.5 6 .8 2-1.3 4.1-1.5 6-.8v9c-1.9-.7-4-.5-6 .8-2-1.3-4.1-1.5-6-.8z" />
-          <path d="M8 4v9" />
+          <circle cx="8" cy="8" r="6.2" />
+          <path d="M6.2 6.3a1.9 1.9 0 0 1 3.6.6c0 1.3-1.8 1.6-1.8 2.7" />
+          <circle cx="8" cy="11.6" r="0.55" fill="currentColor" stroke="none" />
         </>
       )}
     </svg>
@@ -665,7 +699,13 @@ function App() {
     return () => window.removeEventListener("dropkick:add-note", onAdd);
   }, []);
 
-  // 앱 단축키 (사이드바, 통계, 화면 나누기, 가이드). 설정에서 바꾼 값을 누를 때마다 읽는다.
+  // 3막 구조·스크립트 설정 단축키가 부를 함수 (아래에서 정의되므로 ref로 넘긴다)
+  const toolActionsRef = useRef<{ toggleStructure: () => void; scriptSettings: () => void }>({
+    toggleStructure: () => {},
+    scriptSettings: () => {},
+  });
+
+  // 앱 단축키 (사이드바, 통계, 화면 나누기, 3막 구조, 스크립트 설정, 집중 모드, 가이드). 설정에서 바꾼 값을 누를 때마다 읽는다.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const id = shortcutForEvent(e, loadSettings().appShortcuts);
@@ -677,6 +717,8 @@ function App() {
       else if (id === "toggleSidebar") toggleSidebar();
       else if (id === "toggleStats") toggleStats();
       else if (id === "toggleSplit") toggleSplit();
+      else if (id === "toggleStructure") toolActionsRef.current.toggleStructure();
+      else if (id === "scriptSettings") toolActionsRef.current.scriptSettings();
       else handleOpenGuide();
     };
     window.addEventListener("keydown", onKey);
@@ -857,6 +899,117 @@ function App() {
     },
     [project, setPresetModal, setShowSidebar, showBoard, visibleDocs],
   );
+
+  // ---------- 도구 막대 오른쪽 버튼: 끝의 ⋮로 켜고 끄고 순서를 바꾼다 (이 컴퓨터에 기억) ----------
+  const [toolbarToolsRaw, setToolbarTools] = useState<ToolEntry[]>(loadToolbar);
+  // 도구 종류가 바뀌어도(예: 작성 가이드를 왼쪽 고정으로 뺌) 예전 목록에 남은 것은 버린다
+  const toolbarTools = useMemo(() => normalizeToolbar(toolbarToolsRaw), [toolbarToolsRaw]);
+  // 요소 버튼을 원고 종이 가운데에 맞추려고, 원고 칸 오른쪽 스크롤 막대 폭만큼 도구 막대 오른쪽을 비운다
+  const [deskScrollbar, setDeskScrollbar] = useState(0);
+  useEffect(() => {
+    const desk = document.querySelector(".workspace .desk") as HTMLElement | null;
+    const w = desk && !split ? desk.offsetWidth - desk.clientWidth : 0;
+    if (w !== deskScrollbar) setDeskScrollbar(w);
+  });
+  const [toolbarEditorAt, setToolbarEditorAt] = useState<{ right: number; top: number } | null>(null);
+  const updateToolbarTools = useCallback((next: ToolEntry[]) => {
+    const clean = normalizeToolbar(next);
+    setToolbarTools(clean);
+    saveToolbar(clean);
+  }, []);
+  const closeToolbarEditor = useCallback(() => setToolbarEditorAt(null), []);
+  const [zoomPopAt, setZoomPopAt] = useState<{ center: number; top: number } | null>(null);
+  const closeZoomPop = useCallback(() => setZoomPopAt(null), []);
+
+  // 3막 구조 버튼: 누르면 3막 구조를 열고, 3막 구조가 보일 때 다시 누르면 가장 마지막에 보던 다른 화면으로 돌아간다.
+  // (사이드바로 3막 구조를 열었을 때도 같게, 3막 구조·양식 편집이 아닌 화면을 늘 기억해 둔다)
+  const lastNonStructureRef = useRef<PaneTarget>({ kind: "script" });
+  useEffect(() => {
+    if (focusedShown.kind === "preset" || isStructure) return;
+    lastNonStructureRef.current = focusedShown;
+  });
+  const toggleStructure = () => {
+    if (!isStructure) return handleOpenOrCreateStructure();
+    const back = lastNonStructureRef.current;
+    // 그 사이 지운 문서·수정고면 원고로
+    const gone =
+      (back.kind === "doc" && !findNode(project.tree, back.id)) ||
+      (back.kind === "revision" && !project.revisions.some((r) => r.id === back.id));
+    openTarget(gone ? { kind: "script" } : back);
+  };
+
+  /** 사이드바 스크립트 줄의 ⚙·우클릭: 그 스크립트로 바꾼 뒤 스크립트 설정 창을 연다 */
+  const openScriptSettings = useCallback(
+    (id: string) => {
+      if (id !== project.mainScriptId) {
+        setPresetModal(null);
+        openDoc(id);
+        openTarget({ kind: "script" });
+      }
+      setEditingTitlePage(true);
+    },
+    [project.mainScriptId, openDoc, openTarget],
+  );
+
+  toolActionsRef.current = { toggleStructure, scriptSettings: () => setEditingTitlePage(true) };
+
+  const toolButton = (id: ToolId, label: string, title: string, onClick: () => void, active = false) => (
+    <button
+      key={id}
+      type="button"
+      className={active ? "style-button icon-button active" : "style-button icon-button"}
+      aria-pressed={active}
+      aria-label={label}
+      title={title}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+    >
+      <ToolbarIcon kind={id} />
+    </button>
+  );
+  const renderTool = (id: ToolId) => {
+    switch (id) {
+      case "split":
+        return toolButton(id, "화면 나누기", `화면 나누기 (${formatCombo(settings.appShortcuts.toggleSplit)})`, toggleSplit, split);
+      case "stats":
+        return toolButton(id, "통계", `통계 (${formatCombo(settings.appShortcuts.toggleStats)})`, toggleStats, showStats);
+      case "pdf":
+        return toolButton(id, "PDF 내보내기", "PDF 내보내기 (⌘P)", () => setExportFormat("pdf"));
+      case "structure": {
+        const keys = formatCombo(settings.appShortcuts.toggleStructure);
+        return toolButton(id, "3막 구조", isStructure ? `3막 구조 닫기 · 앞 화면으로 (${keys})` : `3막 구조 (${keys})`, toggleStructure, isStructure);
+      }
+      case "settings":
+        return toolButton(
+          id,
+          "스크립트 설정",
+          `스크립트 설정: 표지, 씬 번호, 워터마크 (${formatCombo(settings.appShortcuts.scriptSettings)})`,
+          () => setEditingTitlePage(true),
+        );
+      case "focus":
+        return toolButton(id, "집중 모드", `집중 모드 (${formatCombo(settings.appShortcuts.toggleFocus)})`, toggleFocus);
+      case "zoom":
+        // 돋보기 버튼: 누르면 아래에 − 100% + 칸이 펼쳐진다 (선택된 화면의 비율)
+        return (
+          <button
+            key={id}
+            type="button"
+            className={zoomPopAt ? "style-button icon-button toolbar-zoom-button active" : "style-button icon-button toolbar-zoom-button"}
+            aria-label="화면 비율"
+            aria-expanded={Boolean(zoomPopAt)}
+            title={`화면 비율 ${zoomOf(focusedIndex)}% (⌘+ / ⌘-, ⌘0 기본 크기)`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              if (zoomPopAt) return setZoomPopAt(null);
+              const rect = e.currentTarget.getBoundingClientRect();
+              setZoomPopAt({ center: rect.left + rect.width / 2, top: rect.bottom + 6 });
+            }}
+          >
+            <ToolbarIcon kind="zoom" />
+          </button>
+        );
+    }
+  };
 
   // 상단 헤더 왼쪽 경로 표시: "프로젝트 이름 - 선택한 폴더 - 문서 이름"
   const headerPathLabel = useMemo(() => {
@@ -1125,6 +1278,7 @@ function App() {
       {!focusMode && (
       <nav
         className={`toolbar${showSidebar ? " with-sidebar" : ""}`}
+        style={{ "--desk-scrollbar": `${deskScrollbar}px` } as CSSProperties}
         aria-label="도구모음"
       >
         <div className="toolbar-left">
@@ -1157,8 +1311,23 @@ function App() {
           >
             <ToolbarIcon kind="template" />
           </button>
+          {/* 작성 가이드: 도구 막대 편집과 상관없이 늘 여기 (원고가 아닌 화면에서도 열 수 있다) */}
+          <button
+            type="button"
+            className="style-button icon-button"
+            aria-label="시나리오 작성 가이드"
+            title={`시나리오 작성 가이드 (${formatCombo(settings.appShortcuts.openGuide)})`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleOpenGuide}
+          >
+            <ToolbarIcon kind="guide" />
+          </button>
         </div>
 
+        {/* 가운데 요소 버튼은 오른쪽 도구 수와 상관없이 늘 원고 영역 가운데: 양쪽 같은 폭 칸 사이에 둔다.
+            창이 좁아지면 요소 버튼은 남고 오른쪽 도구부터 가려진다 */}
+        <div className="toolbar-main">
+        <span className="toolbar-balance" aria-hidden="true" />
         <div className="toolbar-center" aria-label="문장 요소">
           {focusedShown.kind === "preset" && presetModal ? (
             <span className="stylebar-doc">
@@ -1186,71 +1355,52 @@ function App() {
                 <span className="style-name">{STYLE_LABELS[style]}</span>
                 <kbd>{shortcutFor(style)}</kbd>
               </button>
-            )).concat(
-              <span key="divider" className="toolbar-divider" />,
-              <button
-                key="script-settings"
-                type="button"
-                className="style-button icon-button"
-                aria-label="스크립트 설정"
-                title="스크립트 설정 (표지, 씬 번호, 워터마크)"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setEditingTitlePage(true)}
-              >
-                <ToolbarIcon kind="settings" />
-              </button>,
-              <button
-                key="focus"
-                type="button"
-                className="style-button icon-button"
-                aria-label="집중 모드"
-                title={`집중 모드 (${formatCombo(settings.appShortcuts.toggleFocus)})`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={toggleFocus}
-              >
-                <ToolbarIcon kind="focus" />
-              </button>,
-            )
+            ))
           ) : (
             <span className="stylebar-doc">{focusedDocNode?.name ?? ""}</span>
           )}
         </div>
 
         <div className="toolbar-right">
-          {/* 작성 가이드: 원고가 아닌 화면에서도 열 수 있게 오른쪽에 둔다 */}
+          {/* 고른 도구만 고른 순서로, 끝에 ⋮ (도구 막대 편집, src/toolbar/toolbarTools.ts).
+              칸이 오른쪽부터 채우는 row-reverse라 ⋮를 먼저, 도구는 거꾸로 넣는다 (App.css .toolbar-right) */}
           <button
             type="button"
-            className="style-button icon-button"
-            aria-label="시나리오 작성 가이드"
-            title={`시나리오 작성 가이드 (${formatCombo(settings.appShortcuts.openGuide)})`}
+            className={toolbarEditorAt ? "style-button icon-button toolbar-more-button active" : "style-button icon-button toolbar-more-button"}
+            aria-label="도구 막대 편집"
+            aria-expanded={Boolean(toolbarEditorAt)}
+            title="도구 막대 편집"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={handleOpenGuide}
+            onClick={(e) => {
+              if (toolbarEditorAt) return setToolbarEditorAt(null);
+              const rect = e.currentTarget.getBoundingClientRect();
+              setToolbarEditorAt({ right: rect.right, top: rect.bottom + 6 });
+            }}
           >
-            <ToolbarIcon kind="guide" />
+            <ToolbarIcon kind="more" />
           </button>
-          <button
-            type="button"
-            className={split ? "style-button icon-button active" : "style-button icon-button"}
-            aria-pressed={split}
-            aria-label="화면 나누기"
-            title={`화면 나누기 (${formatCombo(settings.appShortcuts.toggleSplit)})`}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleSplit}
-          >
-            <ToolbarIcon kind="split" />
-          </button>
-          <button
-            type="button"
-            className={showStats ? "style-button icon-button active" : "style-button icon-button"}
-            aria-pressed={showStats}
-            aria-label="통계"
-            title={`통계 (${formatCombo(settings.appShortcuts.toggleStats)})`}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleStats}
-          >
-            <ToolbarIcon kind="stats" />
-          </button>
+          {visibleTools(toolbarTools).map(renderTool).reverse()}
         </div>
+        </div>
+        {toolbarEditorAt && (
+          <ToolbarEditor
+            entries={toolbarTools}
+            anchor={toolbarEditorAt}
+            onChange={updateToolbarTools}
+            onClose={closeToolbarEditor}
+            icon={(id) => <ToolbarIcon kind={id} />}
+          />
+        )}
+        {zoomPopAt && (
+          <ZoomPopover
+            at={zoomPopAt}
+            zoom={zoomOf(focusedIndex)}
+            enabled={zoomableIn(focusedIndex)}
+            onStep={(d) => changeZoom(d)}
+            onReset={() => changeZoom(1, 100)}
+            onClose={closeZoomPop}
+          />
+        )}
       </nav>
       )}
 
@@ -1306,6 +1456,7 @@ function App() {
             }}
             onRename={project.rename}
             onDuplicateScript={project.duplicateScript}
+            onScriptSettings={openScriptSettings}
             onAddDivider={project.addDivider}
             onSetScope={project.setScope}
             onRemove={project.remove}
@@ -1444,7 +1595,8 @@ function App() {
             <span className="status-style">{DOC_TYPE_LABELS[focusedDocNode.type]}</span>
             <span className="status-scene">{focusedDocNode.name}</span>
             <span className="status-spacer" />
-            <span>공백 제외 {numberFormat.format(docChars)}자</span>
+            {/* 3막 구조(.beats)는 파일이 데이터(JSON)라 글자 수가 뜻이 없어서 숨긴다 */}
+            {focusedDocNode.type !== "structure" && <span>공백 제외 {numberFormat.format(docChars)}자</span>}
             {focusedDocNode.type !== "structure" && (
               <>
                 <span className="status-divider" aria-hidden="true" />

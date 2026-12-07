@@ -21,6 +21,26 @@ describe("앱 단축키", () => {
     expect(shortcutForEvent(ev("Slash", { metaKey: true, shiftKey: true }), DEFAULT_APP_SHORTCUTS)).toBe("openGuide");
   });
 
+  it("3막 구조는 ⌥⌘4, 스크립트 설정은 ⌥⌘, (설정 ⌘,와는 다르다)", () => {
+    expect(shortcutForEvent(ev("Digit4", { metaKey: true, altKey: true }), DEFAULT_APP_SHORTCUTS)).toBe("toggleStructure");
+    expect(shortcutForEvent(ev("Comma", { metaKey: true, altKey: true }), DEFAULT_APP_SHORTCUTS)).toBe("scriptSettings");
+    expect(shortcutForEvent(ev("Comma", { metaKey: true }), DEFAULT_APP_SHORTCUTS)).toBeNull();
+    expect(formatCombo(DEFAULT_APP_SHORTCUTS.scriptSettings)).toBe("⌥⌘,");
+  });
+
+  it("기본 단축키끼리 겹치지 않고, 모두 지정할 수 있는 조합이다", () => {
+    const styleKeys = ["1", "2", "3", "4", "5", "6", "7"];
+    const ids = Object.keys(DEFAULT_APP_SHORTCUTS) as (keyof typeof DEFAULT_APP_SHORTCUTS)[];
+    for (const id of ids) expect(checkAppShortcut(id, DEFAULT_APP_SHORTCUTS[id], DEFAULT_APP_SHORTCUTS, styleKeys)).toBeNull();
+    expect(new Set(Object.values(DEFAULT_APP_SHORTCUTS)).size).toBe(ids.length);
+  });
+
+  it("화면 비율·글자 꾸밈 단축키는 지정할 수 없다", () => {
+    for (const combo of ["Cmd+=", "Cmd+-", "Cmd+0", "Cmd+B", "Cmd+E"]) {
+      expect(checkAppShortcut("toggleStats", combo, DEFAULT_APP_SHORTCUTS, [])).not.toBeNull();
+    }
+  });
+
   it("⌘ 없이는 단축키가 아니다", () => {
     expect(comboFromEvent(ev("Digit1", { altKey: true }))).toBeNull();
     expect(matchesCombo(ev("Digit1", { metaKey: true }), "Alt+Cmd+1")).toBe(false);

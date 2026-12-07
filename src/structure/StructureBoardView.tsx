@@ -28,7 +28,8 @@ import {
   type LaneItem,
   type StructureBoardData,
 } from "./structureModel";
-import { BEAT_EXAMPLES, EXAMPLE_FILMS, PHASE_GUIDES } from "./beatExamples";
+import { Info } from "../settings/settingsUi";
+import { BEAT_EXAMPLES, EXAMPLE_FILMS, PHASE_GUIDES, STRUCTURE_INFO } from "./beatExamples";
 
 type Props = {
   text: string;
@@ -604,7 +605,10 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
     <main className="structure-view">
       <header className="structure-timeline-card">
         <div className="structure-timeline-head">
-          <strong>3막 구조</strong>
+          <span className="structure-timeline-title">
+            <strong>3막 구조</strong>
+            <Info text={STRUCTURE_INFO} />
+          </span>
           <div className="structure-timeline-actions">
             <span className="structure-timeline-summary">
               씬 {validScenes.length}개 · 예상 <strong>{runtimeMinutes}</strong>분
@@ -766,7 +770,12 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
             >
               {bars.items.map(({ id, start, end, beat, ghost }) => {
                 const phase = phaseOfBeat.get(id)!;
-                const offAct = scenePhase[start] !== null && scenePhase[start] !== phase;
+                // 다른 막에 놓였거나, 막을 정하지 않은 씬(막 미지정)에 놓였으면 ⚠
+                const noAct = scenePhase[start] === null;
+                const offAct = noAct || scenePhase[start] !== phase;
+                const offActNote = noAct
+                  ? " — 막을 정하지 않은 씬에 놓였어요. 원고에서 #으로 막을 정해 주세요"
+                  : ` — ${PHASE_LABEL[phase]} 비트인데 다른 막에 놓였어요`;
                 const range = ranges.get(id) ?? [start, start];
                 const cls = `beat-bar phase-${phase}${ghost ? " ghost" : ""}${!ghost && selectedId === id ? " selected" : ""}${!ghost && drag?.press.beatId === id ? " dragging" : ""}`;
                 const grip = (edge: "start" | "end") => (
@@ -840,7 +849,7 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
                       width,
                       zIndex: nested ? 2 : 1,
                     }}
-                    title={`${beat.title}${offAct ? ` — ${PHASE_LABEL[phase]} 비트인데 다른 막에 놓였어요` : ""}`}
+                    title={`${beat.title}${offAct ? offActNote : ""}`}
                     onPointerDown={(e) =>
                       startPress(e, {
                         kind: "move",
@@ -977,6 +986,7 @@ function BeatDetail({
       />
       {examples && (
         <div className="beat-examples">
+          <div className="beat-section-label">예시 영화의 경우</div>
           {EXAMPLE_FILMS.map((film, i) => (
             <div key={film.title} className="beat-example">
               <div className="beat-example-film">
@@ -1004,10 +1014,10 @@ function PhaseDetail({
   const guide = PHASE_GUIDES[phase];
   return (
     <div className={`beat-detail-body phase-${phase}`}>
-      <div className="beat-detail-head">
-        <span className={`beat-phase-badge phase-${phase}`}>{PHASE_LABEL[phase]}</span>
+      {/* 막은 비트보다 큰 단위라 제목을 색 바탕 한 줄로 다르게 보여 준다 */}
+      <div className={`phase-detail-heading phase-${phase}`}>
+        {PHASE_LABEL[phase]} · {guide.title}
       </div>
-      <div className="phase-detail-title">{guide.title}</div>
       <p className="beat-guide">
         {guide.range} · {guide.text}
       </p>

@@ -76,6 +76,12 @@ export const BEAT_EXAMPLES: Record<string, readonly [string, string]> = {
 };
 
 /** 막 구간 설명 (3막 구조 창 위 색 막대를 누르면 보인다) */
+/** 3막 구조 창 제목 옆 ⓘ 설명 */
+/** 책 제목이 툴팁에서 두 줄로 갈라지지 않게 붙여 쓴다 (줄바꿈 없는 공백·이음표) */
+const BOOK = "<\u2060세이브\u00a0더\u00a0캣\u2060>";
+export const STRUCTURE_INFO =
+  `3막 구조는 이야기를 처음(설정), 중간(대립), 끝(해결)의 세 막으로 나누는 가장 기본적인 시나리오 짜임입니다. DropKick의 3막 구조는 작법서 ${BOOK}에서 제시한 '3막 15비트'를 기본으로 구성되어 있습니다.`;
+
 export const PHASE_GUIDES: Record<StoryPhase, { title: string; range: string; text: string }> = {
   "act-1": {
     title: "설정",

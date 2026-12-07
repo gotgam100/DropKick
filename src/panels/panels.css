@@ -759,8 +759,9 @@
   flex-shrink: 0;
   padding: 0 5px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--caret) 16%, transparent);
-  color: var(--caret);
+  /* 이름을 정하지 않은 막: 무채색(글자색). 이름 있는 막은 아래 .tree-section-phase */
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink);
   font-size: 10.5px;
   font-weight: 800;
   line-height: 16px;
@@ -2423,29 +2424,61 @@ button.timeline-seg.selected {
 .beat-examples {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 18px;
   margin-top: 14px;
-  padding-top: 12px;
+  padding-top: 22px;
   border-top: 1px solid var(--border);
 }
 
+/* 예시는 참고 사항이라 영화 제목과 내용을 같은 옅은 글씨로 */
 .beat-example-film {
-  color: var(--ink);
+  color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .beat-example p {
   margin: 3px 0 0;
   color: var(--muted);
   font-size: 12px;
+  font-weight: 400;
   line-height: 1.5;
 }
 
-.phase-detail-title {
-  color: var(--ink);
+/* 막 설명 제목: 비트보다 큰 단위라 막 색 바탕 한 줄 ("1막 · 설정") */
+.phase-detail-heading {
+  padding: 7px 10px;
+  border-radius: 6px;
   font-size: 14px;
   font-weight: 700;
+  line-height: 1.4;
+}
+
+.phase-detail-heading.phase-act-1 {
+  background: rgba(43, 114, 186, 0.15);
+  color: var(--chart-2);
+}
+
+.phase-detail-heading.phase-act-2a {
+  background: rgba(224, 159, 62, 0.18);
+  color: var(--rev-changed);
+}
+
+.phase-detail-heading.phase-act-2b {
+  background: rgba(212, 71, 43, 0.15);
+  color: var(--caret);
+}
+
+.phase-detail-heading.phase-act-3 {
+  background: color-mix(in srgb, var(--act-3) 18%, transparent);
+  color: var(--act-3);
+}
+
+/* 3막 구조 제목 옆 ⓘ */
+.structure-timeline-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .phase-detail-beats {
@@ -6546,4 +6579,141 @@ textarea.settings-input {
 .guide-paper-content .cm-line.sl-chapter,
 .guide-paper-content .cm-line.sl-synopsis {
   line-height: var(--line);
+}
+
+/* 비트 설명 칸 영화 예시 위 "예시 영화의 경우" */
+.beat-detail-body .beat-examples > .beat-section-label {
+  margin: 0;
+}
+
+/* 도구 막대 편집 창 (도구 막대 끝 ⋮, src/toolbar/ToolbarEditor.tsx) */
+.toolbar-editor {
+  position: fixed;
+  z-index: 60;
+  width: 280px;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--chrome);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.toolbar-editor-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.toolbar-editor-sub {
+  margin: 3px 0 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.toolbar-editor-list {
+  position: relative;
+}
+
+.toolbar-editor-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  transition: transform 0.12s ease;
+}
+
+.toolbar-editor-list.dragging .toolbar-editor-row.lifted {
+  z-index: 1;
+  border-radius: 6px;
+  background: var(--chrome);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  transition: none;
+}
+
+.toolbar-editor-row.off .toolbar-editor-name,
+.toolbar-editor-row.off .toolbar-editor-icon {
+  color: var(--muted);
+}
+
+.toolbar-editor-handle {
+  padding: 4px 2px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.toolbar-editor-list.dragging .toolbar-editor-handle {
+  cursor: grabbing;
+}
+
+.toolbar-editor-icon {
+  display: inline-flex;
+}
+
+.toolbar-editor-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar-editor-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.toolbar-editor-reset {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--caret);
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+}
+
+/* 도구 막대 돋보기(화면 비율)를 누르면 펼쳐지는 칸: − 100% + (src/toolbar/ZoomPopover.tsx) */
+.zoom-pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--chrome);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.zoom-pop button {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: default;
+}
+
+.zoom-pop button:hover:not(:disabled) {
+  background: var(--button-hover);
+}
+
+.zoom-pop .zoom-pop-value {
+  min-width: 52px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-pop.disabled button {
+  opacity: 0.4;
 }
