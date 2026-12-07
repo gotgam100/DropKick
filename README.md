@@ -30,11 +30,11 @@
 ### 🎬 표준 시나리오 에디터 & 실시간 통계 분석
 
 <p align="center">
-  <img src="docs/screenshots/editor-stats.webp" width="860" alt="DropKick 스크립트 에디터와 실시간 통계 분석" />
+  <img src="docs/screenshots/editor_main.png" width="860" alt="DropKick 스크립트 에디터와 실시간 통계 분석" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/editor-split.webp" width="860" alt="DropKick 화면 나누기: 스크립트와 인물 설정을 나란히 보기" />
+  <img src="docs/screenshots/editor_split.png" width="860" alt="DropKick 화면 나누기: 스크립트와 문서를 나란히 보기" />
 </p>
 
 - **표준 요소**: 씬헤딩, 액션, 인물, 괄호지문, 대사, 서브 헤더, 전환
@@ -53,7 +53,7 @@
 ---
 
 <p align="center">
-  <img src="docs/screenshots/structure.webp" width="860" alt="DropKick 3막 구조 스토리보드" />
+  <img src="docs/screenshots/structure.png" width="860" alt="DropKick 3막 구조 스토리보드" />
 </p>
 
 ---
@@ -61,7 +61,7 @@
 ### 🛡️ 안전한 수정고 관리와 시각적 비교
 
 <p align="center">
-  <img src="docs/screenshots/revisions.webp" width="860" alt="DropKick 수정고 비교 및 씬별 수정 내역" />
+  <img src="docs/screenshots/revisions.png" width="860" alt="DropKick 수정고 비교 및 씬별 수정 내역" />
 </p>
 
 - **단계별 수정고 보관**: 1고, 2고, 3고 등 집필 단계마다 원고 전체를 보관
