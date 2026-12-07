@@ -52,7 +52,7 @@ APPLE_SIGNING_IDENTITY="Developer ID Application: 이름 (팀ID)" ./scripts/rele
 ```
 
 - 테스트 → 서명된 앱과 `.dmg` 만들기 → 애플 공증(몇 분) → 공증 결과 붙이기 → 자동 업데이트 파일 서명 → **[gotgam100/DropKick](https://github.com/gotgam100/DropKick) Release에 올리기** 순서로 진행됩니다.
-- 새 버전을 낼 때는 먼저 `package.json`과 `src-tauri/tauri.conf.json`의 `version`을 올리고, `release-notes/<버전>.md`에 바뀐 점을 씁니다. 이 내용이 앱의 업데이트 안내 창에 나옵니다.
+- 새 버전을 낼 때는 먼저 `package.json`과 `src-tauri/tauri.conf.json`의 `version`을 올리고, `release-notes/<버전>.md`에 바뀐 점을 씁니다. 이 내용이 앱의 업데이트 안내 창에 나옵니다. 첫 줄은 `DropKick <버전> — 짧은 제목`, 그 아래에 `- ` 항목을 씁니다. 항목 수는 정하지 않지만, 항목마다 업데이트 창에서 최대 두 줄(한글 약 50자)까지 핵심만 씁니다.
 - 올리지 않고 파일만 만들려면 `./scripts/release.sh --no-publish`
 - 처음 서명할 때 키체인 접근을 허용할지 묻는 창이 뜨면 **항상 허용**을 누르세요.
 - 결과: `src-tauri/target/universal-apple-darwin/release/bundle/dmg/DropKick_0.1.0_universal.dmg`
