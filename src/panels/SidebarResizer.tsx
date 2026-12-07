@@ -68,12 +68,23 @@ export function SidebarResizer({ width, onChange, onCommit }: Props) {
         tabIndex={0}
         title="끌어서 사이드바 너비 조절 (두 번 누르면 기본 너비)"
         onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
+          if (e.button !== 0) return;
+          // 웹뷰 기본 동작(글 선택 시작)을 막는다: 안 막으면 끄는 동안 원고 글이 선택되며 따라온다
+          e.preventDefault();
           dragging.current = true;
           e.currentTarget.setPointerCapture(e.pointerId);
           document.body.classList.add("pane-resizing");
         }}
         onPointerMove={(e) => {
-          if (dragging.current) onChange(next(e.clientX));
+          if (!dragging.current) return;
+          // 버튼이 떼어졌는데 손 뗌이 안 온 경우(트랙패드 탭)는 끌기를 끝낸다 (tapFix.ts)
+          if ((e.buttons & 1) === 0) {
+            dragging.current = false;
+            document.body.classList.remove("pane-resizing");
+            onCommit(width);
+            return;
+          }
+          onChange(next(e.clientX));
         }}
         onPointerUp={(e) => {
           if (!dragging.current) return;

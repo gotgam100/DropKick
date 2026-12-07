@@ -15,6 +15,12 @@ export function SplitDivider({ ratio, containerRef, onChange, style }: Props) {
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
+    // 버튼이 떼어졌는데 손 뗌이 안 온 경우(트랙패드 탭)는 끌기를 끝낸다 (tapFix.ts)
+    if ((e.buttons & 1) === 0) {
+      dragging.current = false;
+      document.body.classList.remove("pane-resizing");
+      return;
+    }
     const box = containerRef.current?.getBoundingClientRect();
     if (!box || box.width <= 0) return;
     onChange(clampRatio((e.clientX - box.left) / box.width));
@@ -41,6 +47,9 @@ export function SplitDivider({ ratio, containerRef, onChange, style }: Props) {
       title="끌어서 너비 조절 (두 번 누르면 반반)"
       style={style}
       onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        // 웹뷰 기본 동작(글 선택 시작)을 막는다: 안 막으면 끄는 동안 원고 글이 선택되며 따라온다
+        e.preventDefault();
         dragging.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
         document.body.classList.add("pane-resizing");

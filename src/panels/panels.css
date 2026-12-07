@@ -4141,9 +4141,11 @@ button.timeline-seg.selected {
   background: var(--caret);
 }
 
-body.pane-resizing {
-  cursor: col-resize;
-  user-select: none;
+body.pane-resizing,
+body.pane-resizing * {
+  cursor: col-resize !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
 }
 
 /* 구조 보드가 안에서 쓰는 끌기와 부딪히지 않게, 경계선을 끄는 동안은 화면 안쪽 입력을 막는다. */
