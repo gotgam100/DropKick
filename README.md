@@ -30,11 +30,7 @@
 ### 🎬 표준 시나리오 에디터 & 실시간 통계 분석
 
 <p align="center">
-  <img src="docs/screenshots/editor_main.png" width="860" alt="DropKick 스크립트 에디터와 실시간 통계 분석" />
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/editor_split.png" width="860" alt="DropKick 화면 나누기: 스크립트와 문서를 나란히 보기" />
+  <img src="docs/screenshots/editor_main2.png" width="860" alt="DropKick 스크립트 에디터와 실시간 통계 분석" />
 </p>
 
 - **표준 요소**: 씬헤딩, 액션, 인물, 괄호지문, 대사, 서브 헤더, 전환
@@ -53,7 +49,7 @@
 ---
 
 <p align="center">
-  <img src="docs/screenshots/structure.png" width="860" alt="DropKick 3막 구조 스토리보드" />
+  <img src="docs/screenshots/structure2.png" width="860" alt="DropKick 3막 구조 스토리보드" />
 </p>
 
 ---
