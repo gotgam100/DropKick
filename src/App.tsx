@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -78,6 +78,16 @@ import { useElementWidth } from "./split/useElementWidth";
 import { ToolbarEditor } from "./toolbar/ToolbarEditor";
 import { ZoomPopover } from "./toolbar/ZoomPopover";
 import { loadToolbar, normalizeToolbar, saveToolbar, visibleTools, type ToolEntry, type ToolId } from "./toolbar/toolbarTools";
+import { DEVICE, IS_IPHONE, IS_TOUCH_DEVICE, floatingSidebarFor, readPhoneScriptView, writePhoneScriptView, type PhoneScriptView } from "./platform";
+import {
+  FileMenuButton,
+  PhoneElementBar,
+  PhoneMoreSheet,
+  PhoneTabBar,
+  PhoneTopBar,
+  useKeyboardInset,
+  type PhoneTab,
+} from "./mobile/MobileChrome";
 import "./App.css";
 import "./panels/panels.css";
 
@@ -137,6 +147,11 @@ type PresetModalState = {
   initial: DocPreset | null;
   draft?: { name: string; body: string; icon?: string; docType?: "character" | "memo" };
 };
+
+/** 아이패드 미니: 사이드바를 원고 위에 띄우는 틀. 그 밖에는 사이드바를 그대로 둔다 */
+function SidebarFrame({ floating, children }: { floating: boolean; children: ReactNode }) {
+  return floating ? <div className="sidebar-float">{children}</div> : <>{children}</>;
+}
 
 /** 툴바 오른쪽의 아이콘 버튼 그림 */
 function ToolbarIcon({
@@ -294,6 +309,52 @@ function App() {
     setPresetModalState(value);
   }, []);
   const [showSidebar, toggleSidebar, setShowSidebar] = usePanelSetting("dropkick.panel.scenes", true);
+
+  // ---------- 아이패드·아이폰 (src/platform.ts). 맥에서는 아래 값이 모두 맥 그대로를 가리킨다 ----------
+  const [windowWidth, setWindowWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    if (!IS_TOUCH_DEVICE) return;
+    const onResize = () => setWindowWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  /** 아이패드 미니처럼 좁은 아이패드: 사이드바를 원고 옆에 붙이지 않고 버튼을 누를 때만 원고 위에 띄운다 */
+  const floatingSidebar = floatingSidebarFor(DEVICE, windowWidth);
+  const [floatOpen, setFloatOpen] = useState(false);
+  /** 아이폰: 아래 탭 "목록"이면 사이드바를 화면 가득, 아니면 원고·문서·3막 구조·통계 */
+  const [phoneList, setPhoneList] = useState(false);
+  const [phoneView, setPhoneViewState] = useState<PhoneScriptView>(readPhoneScriptView);
+  const setPhoneView = useCallback((v: PhoneScriptView) => {
+    setPhoneViewState(v);
+    writePhoneScriptView(v);
+  }, []);
+  const [phoneMoreOpen, setPhoneMoreOpen] = useState(false);
+  const sidebarShown = IS_IPHONE ? phoneList : floatingSidebar ? floatOpen : showSidebar;
+  const sidebarDocked = sidebarShown && !floatingSidebar && !IS_IPHONE;
+  const toggleSidebarUi = useCallback(() => {
+    if (floatingSidebar) setFloatOpen((v) => !v);
+    else toggleSidebar();
+  }, [floatingSidebar, toggleSidebar]);
+  /** 띄운 사이드바·아이폰 목록에서 무엇을 고르면 닫는다 */
+  const afterSidebarPick = useCallback(() => {
+    setFloatOpen(false);
+    setPhoneList(false);
+  }, []);
+  // 아이폰·아이패드에서 원고·문서를 고치는 중인지 (아이폰 "완료"·요소 버튼 줄)
+  const [editingText, setEditingText] = useState(false);
+  useEffect(() => {
+    if (!IS_TOUCH_DEVICE) return;
+    const check = () => {
+      const el = document.activeElement as HTMLElement | null;
+      setEditingText(Boolean(el && (el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "INPUT")));
+    };
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", () => setTimeout(check, 0));
+    return () => {
+      document.removeEventListener("focusin", check);
+    };
+  }, []);
+  const keyboardInset = useKeyboardInset();
   // 사이드바 폭: 경계선을 끌어 바꾸고 기억한다. 도구모음 칸과 같은 값(--sidebar-width)을 쓴다.
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
   useEffect(() => {
@@ -767,7 +828,7 @@ function App() {
       if (id === "toggleFocus") toggleFocus();
       // 집중 모드에서는 화면을 바꾸는 단축키를 쓰지 않는다. (끄려면 집중 모드 단축키나 Esc)
       else if (focusMode) return;
-      else if (id === "toggleSidebar") toggleSidebar();
+      else if (id === "toggleSidebar") toggleSidebarUi();
       else if (id === "toggleStats") toggleStats();
       else if (id === "toggleSplit") toggleSplit();
       else if (id === "toggleStructure") toolActionsRef.current.toggleStructure();
@@ -776,7 +837,7 @@ function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focusMode, handleOpenGuide, toggleFocus, toggleSidebar, toggleStats, toggleSplit]);
+  }, [focusMode, handleOpenGuide, toggleFocus, toggleSidebarUi, toggleStats, toggleSplit]);
 
   // 집중 모드는 Esc로도 끝낸다. (찾기창·대화상자가 Esc를 먼저 쓰면 그쪽이 우선)
   useEffect(() => {
@@ -1006,6 +1067,24 @@ function App() {
 
   toolActionsRef.current = { toggleStructure, scriptSettings: () => setEditingTitlePage(true) };
 
+  // 아이폰은 한 화면만: 예전에 나눠 둔 화면은 닫는다.
+  useEffect(() => {
+    if (IS_IPHONE && paneState.split) applyPanes(setSplit(paneRef.current, false));
+  }, [paneState.split, applyPanes]);
+
+  // 아이패드·아이폰에 키보드를 붙였을 때 ⌘,로 설정 (맥은 메뉴 단축키가 한다)
+  useEffect(() => {
+    if (!IS_TOUCH_DEVICE) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key === ",") {
+        e.preventDefault();
+        handleOpenSettings();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleOpenSettings]);
+
   const toolButton = (id: ToolId, label: string, title: string, onClick: () => void, active = false) => (
     <button
       key={id}
@@ -1145,7 +1224,14 @@ function App() {
   };
   // 원고 용지 비율 (나눴을 때 폭 맞춤은 위 fitPercent)
   const scriptZoom = zoomOf(scriptIndex ?? 0) / 100;
-  const scriptZoomStyle = scriptZoom !== 1 ? { zoom: scriptZoom } : undefined;
+  // 아이폰 "종이" 보기: 종이(8.5in = 816px)를 화면 폭에 맞춰 줄인다. "폰 맞춤"은 CSS(mobile.css)가 종이 폭을 화면에 맞춘다.
+  const scriptZoomStyle = IS_IPHONE
+    ? phoneView === "paper"
+      ? { zoom: Math.min(1, (windowWidth - 16) / 816) }
+      : undefined
+    : scriptZoom !== 1
+      ? { zoom: scriptZoom }
+      : undefined;
 
   const paneStyle = (index: PaneIndex): CSSProperties =>
     split
@@ -1308,7 +1394,8 @@ function App() {
 
   return (
     <div
-      className={`app${focusMode ? " focus-mode" : ""}${!settings.showSceneNumbers ? " hide-scene-numbers" : ""}${project.scriptSettings?.sceneNumbers !== "both" ? " scene-numbers-left" : ""}${!settings.highlightCurrentLine ? " hide-current-line" : ""}${!settings.showWritingHints ? " hide-writing-hints" : ""}`}
+      className={`app${focusMode ? " focus-mode" : ""}${!settings.showSceneNumbers ? " hide-scene-numbers" : ""}${project.scriptSettings?.sceneNumbers !== "both" ? " scene-numbers-left" : ""}${!settings.highlightCurrentLine ? " hide-current-line" : ""}${!settings.showWritingHints ? " hide-writing-hints" : ""}${IS_IPHONE ? (phoneView === "fit" ? " phone-fit" : " phone-paper") : ""}${IS_IPHONE && phoneList ? " phone-list" : ""}${IS_IPHONE && keyboardInset > 0 ? " phone-keyboard" : ""}`}
+      style={IS_IPHONE && keyboardInset > 0 ? { height: `calc(100% - ${keyboardInset}px)` } : undefined}
     >
       <header className="titlebar" data-tauri-drag-region>
         <span className="titlebar-path" title={project.path ?? "아직 저장하지 않았습니다"}>
@@ -1328,22 +1415,24 @@ function App() {
       {/* 도구모음: 아래 사이드바 / 원고 / 통계와 같은 세 칸으로 나눈다. */}
       {!focusMode && (
       <nav
-        className={`toolbar${showSidebar ? " with-sidebar" : ""}`}
+        className={`toolbar${sidebarDocked ? " with-sidebar" : ""}`}
         style={{ "--desk-scrollbar": `${deskScrollbar}px` } as CSSProperties}
         aria-label="도구모음"
       >
         <div className="toolbar-left">
           <button
             type="button"
-            className={showSidebar ? "style-button icon-button active" : "style-button icon-button"}
-            aria-pressed={showSidebar}
+            className={sidebarShown ? "style-button icon-button active" : "style-button icon-button"}
+            aria-pressed={sidebarShown}
             aria-label="사이드바"
             title={`사이드바 (${formatCombo(settings.appShortcuts.toggleSidebar)})`}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleSidebar}
+            onClick={toggleSidebarUi}
           >
             <ToolbarIcon kind="sidebar" />
           </button>
+          {/* 아이패드: 메뉴 막대가 없어서 파일·내보내기·설정을 여기에 모은다 */}
+          {IS_TOUCH_DEVICE && <FileMenuButton />}
           <button
             type="button"
             className={presetMenuPos ? "style-button icon-button active" : "style-button icon-button"}
@@ -1461,8 +1550,32 @@ function App() {
         </button>
       )}
 
+      {IS_IPHONE && (
+        <PhoneTopBar
+          title={
+            phoneList
+              ? project.title
+              : isScript
+                ? scriptName
+                : focusedShown.kind === "stats"
+                  ? "통계"
+                  : focusedShown.kind === "revision"
+                    ? `수정고 · ${openRevision?.name ?? ""}`
+                    : (focusedDocNode?.name ?? "")
+          }
+          editing={editingText}
+          onDone={() => (document.activeElement as HTMLElement | null)?.blur()}
+          onMore={() => {
+            (document.activeElement as HTMLElement | null)?.blur();
+            setPhoneMoreOpen(true);
+          }}
+        />
+      )}
+
       <div className="workspace">
-        {showSidebar && (
+        {sidebarShown && floatingSidebar && <div className="sidebar-float-backdrop" onPointerDown={() => setFloatOpen(false)} />}
+        {sidebarShown && (
+          <SidebarFrame floating={floatingSidebar}>
           <ProjectTree
             title={project.title}
             tree={project.tree}
@@ -1476,6 +1589,7 @@ function App() {
             filter={treeFilter}
             onFilterChange={setTreeFilter}
             onOpenDoc={(id) => {
+              afterSidebarPick();
               setPresetModal(null);
               // 다른 스크립트를 누르면 그 스크립트로 바꿔 연다.
               if (findNode(project.tree, id)?.type === "script") {
@@ -1485,11 +1599,17 @@ function App() {
                 openTarget(docTarget(id));
               }
             }}
-            onSelectScene={goToLine}
+            onSelectScene={(line) => {
+              afterSidebarPick();
+              goToLine(line);
+            }}
             onMoveScene={(fromLine, beforeLine) => editorRef.current?.moveScene(fromLine, beforeLine)}
             onAddSynopsis={addSynopsis}
             notes={scriptNotes}
-            onOpenNote={goToNoteFromList}
+            onOpenNote={(id) => {
+              afterSidebarPick();
+              goToNoteFromList(id);
+            }}
             onAdd={(kind, parentId) => {
               setPresetModal(null);
               if (kind === "folder") return project.addFolder(parentId);
@@ -1516,6 +1636,7 @@ function App() {
             revisions={project.revisions}
             openRevisionId={focusedRevision?.id ?? null}
             onOpenRevision={(id) => {
+              afterSidebarPick();
               setPresetModal(null);
               openTarget({ kind: "revision", id });
             }}
@@ -1533,13 +1654,15 @@ function App() {
             onRestoreTrash={project.restoreFromTrash}
             openTrashId={focusedShown.kind === "trash" ? focusedShown.id : null}
             onOpenTrash={(id) => {
+              afterSidebarPick();
               setPresetModal(null);
               openTarget({ kind: "trash", id });
             }}
             onEmptyTrash={project.emptyTrash}
           />
+          </SidebarFrame>
         )}
-        {showSidebar && <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} onCommit={saveSidebarWidth} />}
+        {sidebarDocked && <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} onCommit={saveSidebarWidth} />}
 
         <div className="panes" ref={panesAreaRef}>
           {/* 원고 에디터는 항상 살려 두고(되돌리기 기록, 분석 유지) 화면에 없을 때만 숨긴다. */}
@@ -1676,6 +1799,31 @@ function App() {
           {saveLabel}
         </span>
       </footer>
+
+      {IS_IPHONE && keyboardInset === 0 && (
+        <PhoneTabBar
+          current={phoneList ? "list" : focusedShown.kind === "stats" ? "stats" : isStructure ? "structure" : "script"}
+          onPick={(tab: PhoneTab) => {
+            setPhoneList(tab === "list");
+            if (tab === "script") openTarget({ kind: "script" });
+            else if (tab === "stats") openTarget({ kind: "stats" });
+            else if (tab === "structure" && !isStructure) handleOpenOrCreateStructure();
+          }}
+        />
+      )}
+      {IS_IPHONE && isScript && !phoneList && editingText && keyboardInset > 0 && (
+        <PhoneElementBar current={info.style} onPick={(style) => editorRef.current?.setStyle(style)} />
+      )}
+      {IS_IPHONE && phoneMoreOpen && (
+        <PhoneMoreSheet
+          view={phoneView}
+          onViewChange={setPhoneView}
+          onClose={() => setPhoneMoreOpen(false)}
+          onScriptSettings={() => setEditingTitlePage(true)}
+          onNewRevision={() => setNewRevisionOpen(true)}
+          onGuide={handleOpenGuide}
+        />
+      )}
 
       {editingTitlePage && (
         <ScriptSettingsDialog

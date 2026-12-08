@@ -1,0 +1,484 @@
+/*
+ * 아이패드·아이폰 전용 모양. 모두 html.touch / html.device-ipad / html.device-iphone 아래에만 걸어서 맥은 그대로다.
+ * (src/platform.ts installDeviceClass)
+ */
+
+/* ---------- 공통 (아이패드·아이폰): 손가락으로 누르기 좋게 ---------- */
+
+/* 맥 제목 줄(파일 경로·수정됨)은 메뉴 막대가 없는 기기에서는 빼고, 저장 상태는 아래 상태 줄에 있다. */
+html.touch .titlebar {
+  display: none;
+}
+
+html.touch .toolbar {
+  height: 52px;
+}
+
+html.touch .toolbar-right {
+  height: 52px;
+  padding-top: 6px;
+}
+
+html.touch .style-button {
+  height: 40px;
+  font-size: 15px;
+  border-radius: 9px;
+}
+
+html.touch .toolbar .style-button.icon-button {
+  min-width: 40px;
+  justify-content: center;
+}
+
+html.touch .toolbar .toolbar-icon {
+  width: 20px;
+  height: 20px;
+}
+
+html.touch .tree-row {
+  min-height: 40px;
+  font-size: 15px;
+}
+
+html.touch .panel-search input {
+  height: 36px;
+  font-size: 15px;
+}
+
+html.touch .statusbar {
+  height: 34px;
+  font-size: 13px;
+}
+
+/* 톱니 버튼 메뉴 (아이패드: 파일·설정) */
+.file-menu {
+  min-width: 230px;
+}
+
+.file-menu button {
+  font-size: 15px;
+  padding: 9px 12px;
+}
+
+.file-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+/* ---------- 아이패드 미니: 사이드바를 원고 위에 띄운다 ---------- */
+
+.sidebar-float-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.sidebar-float {
+  position: absolute;
+  z-index: 41;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: 330px;
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--chrome);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+.sidebar-float > .project-tree {
+  flex: 1;
+  width: auto !important;
+  border-right: 0;
+}
+
+html.device-ipad .workspace,
+html.device-iphone .workspace {
+  position: relative;
+}
+
+/* ---------- 아이폰 ---------- */
+
+.phone-top {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 6px;
+  flex-shrink: 0;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+}
+
+.phone-top-side {
+  width: 76px;
+  display: flex;
+  align-items: center;
+}
+
+.phone-top-right {
+  justify-content: flex-end;
+}
+
+.phone-top-title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-text-button,
+.phone-icon-button {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--caret);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phone-icon-button {
+  color: var(--ink);
+}
+
+.phone-tabs {
+  display: flex;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: calc(52px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--chrome);
+  border-top: 1px solid var(--border);
+}
+
+.phone-tabs button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: #9a968e;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.phone-tabs button.on {
+  color: var(--caret);
+}
+
+/* 더보기 시트 */
+.phone-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: flex-end;
+}
+
+.phone-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 90%;
+  overflow-y: auto;
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: 16px 16px 0 0;
+  background: var(--chrome);
+}
+
+.phone-sheet-grab {
+  width: 38px;
+  height: 5px;
+  margin: 0 auto 12px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.phone-sheet-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 6px 6px;
+}
+
+.phone-seg {
+  display: flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.phone-seg button {
+  flex: 1;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.phone-seg button.on {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.phone-sheet-note {
+  margin: 6px 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.phone-sheet-group {
+  margin-bottom: 14px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.phone-sheet-group button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  text-align: left;
+}
+
+.phone-sheet-group button:first-child {
+  border-top: 0;
+}
+
+/* 키보드 위 요소 버튼 줄 */
+/* 키보드가 떠 있는 동안 탭 막대 자리에 (앱 높이가 키보드 위까지로 줄어 있다) */
+.phone-elements {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 7px 8px;
+  overflow-x: auto;
+  background: color-mix(in srgb, var(--chrome) 92%, #b8bcc4);
+  border-top: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.phone-elements button {
+  flex: none;
+  height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.phone-elements button.on {
+  background: var(--caret);
+  color: #fff;
+}
+
+/* 아이폰에서는 맥식 도구 막대·상태 줄·사이드바 경계선을 쓰지 않는다 */
+html.device-iphone .toolbar,
+html.device-iphone .statusbar,
+html.device-iphone .sidebar-resizer-slot,
+html.device-iphone .pane-header {
+  display: none !important;
+}
+
+/* 목록 탭: 사이드바를 화면 가득 */
+html.device-iphone .workspace > .project-tree {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  flex: 1 1 auto !important;
+  border-right: 0;
+}
+
+/* 목록 탭에서는 원고 칸을 숨긴다 (원고 편집기는 살려 둔다: 되돌리기 기록·분석 유지) */
+.app.phone-list .panes {
+  display: none;
+}
+
+/* 화면 가장자리(상태 막대·홈 표시줄·카메라 자리)까지 앱 바탕색으로 칠하고, 글은 그 안쪽에 둔다
+   (index.html의 viewport-fit=cover. 맥에서는 env() 값이 0이라 그대로) */
+html.touch,
+html.touch body {
+  background: var(--chrome);
+}
+
+html.touch .app {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* 아이패드는 아래 상태 막대가 홈 표시줄에 가리지 않게 (아이폰은 탭 막대가 따로 띄운다) */
+html.device-ipad .app {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 아이폰 키보드가 떠 있을 때: 앱이 키보드 위에서 끝나므로 페이지가 밀리지 않게 */
+html.device-iphone,
+html.device-iphone body {
+  overflow: hidden;
+}
+
+/* 대화상자 바탕도 상태 막대·홈 표시줄 안쪽에서 가운데 */
+html.touch .dialog-backdrop {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 아이폰 대화상자는 화면 폭 안에 */
+html.device-iphone [role="dialog"]:not(.phone-sheet),
+html.device-iphone .dialog,
+html.device-iphone .modal {
+  max-width: calc(100vw - 16px) !important;
+}
+
+/* ---------- 아이폰 원고 "폰 맞춤": 폰 폭에 맞춰 줄을 다시 바꾼다 (PDF와 줄바꿈이 다를 수 있다) ---------- */
+
+.app.phone-fit .desk {
+  padding: 0;
+  background: var(--paper);
+}
+
+.app.phone-fit .paper {
+  width: auto;
+  min-height: 100%;
+  padding: 16px 16px 0 40px;
+  box-shadow: none;
+  border-radius: 0;
+  zoom: 1 !important;
+}
+
+.app.phone-fit .paper .cm-line.sl-character {
+  padding-left: 32%;
+}
+
+.app.phone-fit .paper .cm-line.sl-parenthetical {
+  padding-left: 22%;
+  padding-right: 14%;
+}
+
+.app.phone-fit .paper .cm-line.sl-dialogue {
+  padding-left: 12%;
+  padding-right: 6%;
+}
+
+.app.phone-fit .paper .cm-scene-num-left {
+  left: -34px;
+  width: 30px;
+}
+
+.app.phone-fit .paper .cm-scene-num-right {
+  display: none;
+}
+
+/* 쪽 경계는 점선 한 줄로 (종이 여백·틈을 그리지 않는다) */
+.app.phone-fit .paper .pb-bottom {
+  height: 0 !important;
+  margin: 0;
+}
+
+.app.phone-fit .paper .pb-bottom::before,
+.app.phone-fit .paper .cm-page-end::before {
+  display: none;
+}
+
+.app.phone-fit .paper .pb-gap {
+  height: 0;
+  margin: 14px -16px 0 -40px;
+  border-top: 1px dashed var(--border);
+  background: none;
+  box-shadow: none;
+}
+
+.app.phone-fit .paper .pb-top {
+  height: 10px;
+  margin: 0;
+}
+
+.app.phone-fit .paper .pb-row {
+  padding-left: 32%;
+}
+
+.app.phone-fit .paper .pb-number-bottom {
+  display: none;
+}
+
+.app.phone-fit .paper .cm-page-end {
+  height: 120px !important;
+  margin: 0;
+}
+
+/* 아이폰 원고 "종이": 종이를 화면 폭에 맞춰 줄인다 (App.tsx scriptZoomStyle) */
+.app.phone-paper .desk {
+  padding: 8px 8px 60px;
+}
+
+/* 아이폰 작성 가이드: 요소 카드를 한 줄로 쌓고 예시 원고 칸은 뺀다 (가이드 안에서 스크롤) */
+html.device-iphone .guide-dialog-backdrop {
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+}
+
+html.device-iphone .guide-dialog {
+  width: calc(100vw - 16px);
+  height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: none;
+  padding: 12px 14px;
+}
+
+html.device-iphone .guide-title-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html.device-iphone .guide-body {
+  max-height: none;
+  overflow-y: auto;
+}
+
+html.device-iphone .guide-infographic-board {
+  flex-direction: column;
+  flex: none;
+}
+
+html.device-iphone .guide-callouts-col {
+  width: auto;
+}
+
+html.device-iphone .guide-paper-col {
+  display: none;
+}

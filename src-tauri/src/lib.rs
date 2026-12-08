@@ -4,8 +4,12 @@ use std::path::{Path, PathBuf};
 
 use std::sync::Mutex;
 
+// 메뉴·보조 창은 맥(데스크톱)에만 있다. 아이패드·아이폰(모바일)에서는 빠진다.
+#[cfg(desktop)]
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
+#[cfg(desktop)]
+use tauri::{Runtime, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// Finder에서 더블클릭해 연 프로젝트 경로. 화면이 준비되기 전에 들어오면 여기 모아 둔다.
 #[derive(Default)]
@@ -184,7 +188,11 @@ fn trash_path(path: String) -> Result<(), String> {
     if !Path::new(&path).exists() {
         return Ok(());
     }
-    trash::delete(&path).map_err(|e| format!("휴지통으로 옮길 수 없습니다: {e}"))
+    #[cfg(desktop)]
+    return trash::delete(&path).map_err(|e| format!("휴지통으로 옮길 수 없습니다: {e}"));
+    // 아이패드·아이폰에는 휴지통이 없다. 지우지 않고 그대로 둔다(시험판: 아직 정하지 않음).
+    #[cfg(mobile)]
+    Err("아이패드·아이폰에서는 아직 휴지통으로 옮길 수 없습니다.".into())
 }
 
 /// 비어 있는 폴더만 지운다. 안에 무언가 있으면 그대로 둔다. (.DS_Store만 있으면 빈 폴더로 본다)
@@ -240,6 +248,9 @@ fn open_in_finder(path: String) -> Result<(), String> {
     if !Path::new(&path).is_dir() {
         return Err("폴더가 아직 없습니다. 한 번 저장하면 백업이 만들어집니다.".into());
     }
+    #[cfg(mobile)]
+    return Err("아이패드·아이폰에는 Finder가 없습니다.".into());
+    #[cfg(desktop)]
     std::process::Command::new("open")
         .arg(&path)
         .spawn()
@@ -254,6 +265,9 @@ fn reveal_in_finder(path: String) -> Result<(), String> {
     if !target.exists() {
         return Err("프로젝트 파일을 찾을 수 없습니다.".into());
     }
+    #[cfg(mobile)]
+    return Err("아이패드·아이폰에는 Finder가 없습니다.".into());
+    #[cfg(desktop)]
     std::process::Command::new("open")
         .arg("-R")
         .arg(&path)
@@ -263,6 +277,7 @@ fn reveal_in_finder(path: String) -> Result<(), String> {
 }
 
 /// 파일 메뉴의 "최근 프로젝트 열기" 목록을 새로 채운다.
+#[cfg(desktop)]
 #[tauri::command]
 fn set_recent_projects(app: AppHandle, paths: Vec<String>) -> Result<(), String> {
     let Some(menu) = app.menu() else { return Ok(()) };
@@ -296,6 +311,13 @@ fn set_recent_projects(app: AppHandle, paths: Vec<String>) -> Result<(), String>
     Ok(())
 }
 
+/// 모바일에는 메뉴 막대가 없어서 아무것도 하지 않는다.
+#[cfg(mobile)]
+#[tauri::command]
+fn set_recent_projects(paths: Vec<String>) {
+    let _ = paths;
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
@@ -303,6 +325,7 @@ fn quit_app(app: AppHandle) {
 
 /// 스타일 메뉴에 단축키를 다른 메뉴처럼 보여 준다. (단축키는 설정에서 바꿀 수 있어서 화면이 알려 준다)
 /// shortcuts: (스타일 id, ⌘와 함께 누르는 글쇠)
+#[cfg(desktop)]
 #[tauri::command]
 fn set_style_menu_shortcuts(app: AppHandle, shortcuts: Vec<(String, String)>) -> Result<(), String> {
     let Some(menu) = app.menu() else { return Ok(()) };
@@ -322,6 +345,7 @@ fn set_style_menu_shortcuts(app: AppHandle, shortcuts: Vec<(String, String)>) ->
 }
 
 /// 보기 메뉴의 ✓ 표시를 지금 화면 상태에 맞춘다. (사이드바를 보이는지, 통계를 보이는지)
+#[cfg(desktop)]
 #[tauri::command]
 fn set_view_menu_checks(app: AppHandle, sidebar: bool, stats: bool) -> Result<(), String> {
     let Some(menu) = app.menu() else { return Ok(()) };
@@ -336,8 +360,21 @@ fn set_view_menu_checks(app: AppHandle, sidebar: bool, stats: bool) -> Result<()
     Ok(())
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+fn set_style_menu_shortcuts(shortcuts: Vec<(String, String)>) {
+    let _ = shortcuts;
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+fn set_view_menu_checks(sidebar: bool, stats: bool) {
+    let _ = (sidebar, stats);
+}
+
 /// 창 안쪽 크기(width, height)가 지금 화면의 쓸 수 있는 곳(메뉴 막대·Dock 제외)에 들어가도록 줄인다.
 /// 제목 막대 높이와 화면 가장자리 여유를 뺀다. 화면 정보를 못 읽으면 그대로 둔다.
+#[cfg(desktop)]
 fn fit_to_screen(app: &AppHandle, width: f64, height: f64) -> (f64, f64) {
     const TITLE_BAR: f64 = 32.0;
     const MARGIN: f64 = 16.0;
@@ -355,6 +392,7 @@ fn fit_to_screen(app: &AppHandle, width: f64, height: f64) -> (f64, f64) {
     (width.min(max_w).max(400.0), height.min(max_h).max(300.0))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn open_auxiliary_window(app: AppHandle, window_type: String) -> Result<(), String> {
     if let Some(win) = app.get_webview_window(&window_type) {
@@ -388,8 +426,17 @@ fn open_auxiliary_window(app: AppHandle, window_type: String) -> Result<(), Stri
     Ok(())
 }
 
+/// 모바일은 창을 하나만 쓴다. 설정·가이드 창은 아직 열 수 없다.
+#[cfg(mobile)]
+#[tauri::command]
+fn open_auxiliary_window(window_type: String) -> Result<(), String> {
+    Err(format!("아이패드·아이폰에서는 아직 이 창을 열 수 없습니다: {window_type}"))
+}
+
+#[cfg(desktop)]
 const FEEDBACK_URL: &str = "https://forms.gle/wvM2BMZYv3guuYWx7";
 
+#[cfg(desktop)]
 fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let item =
         |id: &str, label: &str, accel: Option<&str>| MenuItem::with_id(app, id, label, true, accel);
@@ -571,12 +618,15 @@ fn disable_system_edit_menu_extras() {}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     disable_system_edit_menu_extras();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(PendingOpens::default())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    // 자동 업데이트와 메뉴 막대는 맥에서만. (아이패드·아이폰은 앱스토어로 업데이트한다)
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .menu(build_menu)
         // 메뉴를 고르면 화면(프론트엔드)에 "menu" 이벤트로 알린다.
         .on_menu_event(|app, event| {
@@ -596,7 +646,8 @@ pub fn run() {
                 return;
             }
             let _ = app.emit("menu", event.id().0.clone());
-        })
+        });
+    builder
         .invoke_handler(tauri::generate_handler![
             read_script,
             read_binary,
@@ -622,7 +673,8 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             // Finder에서 .dropkick 프로젝트를 더블클릭하거나 앱 아이콘에 끌어다 놓은 경우
-            #[cfg(target_os = "macos")]
+            // (iOS에서는 파일 앱에서 다른 앱으로 열 때 같은 이벤트가 온다)
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
             if let tauri::RunEvent::Opened { urls } = event {
                 let paths: Vec<String> = urls
                     .iter()
@@ -639,7 +691,7 @@ pub fn run() {
                     .extend(paths.clone());
                 let _ = app.emit("open-paths", paths);
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "ios")))]
             let _ = (app, event);
         });
 }

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DropKick 기기별 화면 시안</title>
+<style>
+@font-face { font-family: "Courier Prime"; src: url("../../../public/fonts/CourierPrime-Regular.ttf"); }
+@font-face { font-family: "Courier Prime"; font-weight: 700; src: url("../../../public/fonts/CourierPrime-Bold.ttf"); }
+@font-face { font-family: "Nanum Gothic Coding"; size-adjust: 91.6667%; src: url("../../../public/fonts/NanumGothicCoding-Regular.ttf"); }
+@font-face { font-family: "Nanum Gothic Coding"; font-weight: 700; size-adjust: 91.6667%; src: url("../../../public/fonts/NanumGothicCoding-Bold.ttf"); }
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  --font-script: "Courier Prime", "Nanum Gothic Coding", monospace;
+  --desk: #e9e7e2; --paper: #fff; --chrome: #f6f5f2; --border: #dcd9d2;
+  --ink: #1d1d1f; --muted: #77746d; --caret: #d4472b;
+  --a1: #2a78d6; --a2: #c98a12; --a3: #d4472b; --a4: #2aa39a;
+  --line: 20.796875px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--chrome); color: var(--ink); font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
+.app { display: flex; flex-direction: column; height: 100%; }
+.status { height: 24px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 13px; font-weight: 600; }
+.toolbar { height: 56px; flex: none; display: flex; align-items: center; padding: 0 10px; gap: 4px; border-bottom: 1px solid var(--border); position: relative; }
+.btn { min-width: 44px; height: 44px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 16px; font-weight: 500; color: var(--ink); padding: 0 10px; }
+.btn.on { background: rgba(212,71,43,.10); color: var(--caret); font-weight: 700; }
+.btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.file-btn { border: 1px solid var(--border); background: #fff; height: 40px; font-size: 15px; font-weight: 600; }
+.elements { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; }
+.elements .btn { font-size: 16px; padding: 0 12px; }
+.right { margin-left: auto; display: flex; gap: 2px; }
+.main { flex: 1; display: flex; min-height: 0; position: relative; }
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.18); }
+.overlay-sb { position: absolute; left: 8px; top: 8px; bottom: 8px; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.25); border: 1px solid var(--border); }
+.overlay-sb .sidebar { height: 100%; border-right: 0; }
+.sidebar { flex: none; border-right: 1px solid var(--border); padding: 14px 10px; overflow: hidden; background: var(--chrome); }
+.sb-title { font-size: 19px; font-weight: 800; padding: 2px 8px 10px; }
+.search { height: 40px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: #a8a49c; font-size: 16px; display: flex; align-items: center; padding: 0 12px; margin-bottom: 10px; }
+.row { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 17px; font-weight: 500; border-radius: 10px; white-space: nowrap; overflow: hidden; }
+.row svg { width: 20px; height: 20px; flex: none; stroke: var(--muted); fill: none; stroke-width: 1.6; }
+.row .chev { color: var(--muted); width: 12px; font-size: 13px; flex: none; }
+.row.script { font-weight: 800; background: #fff; box-shadow: 0 0 0 1px var(--border); }
+.row.script svg { stroke: var(--caret); }
+.row.scene { height: 40px; padding-left: 36px; font-size: 16px; }
+.row.scene.cur { background: #fff; box-shadow: inset 3px 0 0 var(--caret); }
+.sep { height: 1px; background: var(--border); margin: 8px 6px; }
+.desk { flex: 1; background: var(--desk); overflow: hidden; position: relative; min-width: 0; }
+.pane { display: flex; flex-direction: column; min-width: 0; }
+.pane + .pane { border-left: 1px solid var(--border); }
+.pane-head { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--chrome); font-size: 15px; }
+.pane-head.focus { box-shadow: inset 0 2px 0 var(--caret); }
+.pane-head .lbl { color: var(--muted); }
+.pane-head .sel { border: 1px solid var(--border); background: #fff; border-radius: 8px; height: 34px; display: flex; align-items: center; padding: 0 10px; font-weight: 600; gap: 8px; }
+.pane-head .zoom { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.pane-head .zoom b { color: var(--ink); font-weight: 600; min-width: 44px; text-align: center; }
+.pane-head .zoom span { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; }
+.footer { height: 34px; flex: none; border-top: 1px solid var(--border); display: flex; align-items: center; padding: 0 16px; gap: 14px; font-size: 14px; color: var(--muted); }
+.footer b { color: var(--ink); font-weight: 700; }
+.footer .key { border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; font-size: 12px; }
+.footer .r { margin-left: auto; display: flex; gap: 14px; }
+.home { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: 140px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.25); }
+
+/* 원고 종이: 실제 크기(8.5in = 816px)로 그리고 transform으로 줄인다 */
+.paper-wrap { position: absolute; left: 50%; top: 24px; transform-origin: top center; }
+.paper { width: 816px; height: 1056px; background: var(--paper); box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.06); position: relative; font-family: var(--font-script); font-size: 16px; line-height: var(--line); padding-top: 96px; }
+.l { margin-left: 144px; width: 576px; white-space: pre-wrap; word-break: break-all; }
+.l.gap { margin-top: var(--line); }
+.l.scene { font-weight: 700; word-break: keep-all; position: relative; }
+.l.scene::before { content: attr(data-n); position: absolute; left: -54px; }
+.l.char { margin-left: 355px; width: 300px; word-break: keep-all; }
+.l.paren { margin-left: 298px; width: 230px; word-break: keep-all; }
+.l.dia { margin-left: 240px; width: 336px; }
+.l.trans { text-align: right; word-break: keep-all; }
+.l.cursor::after { content: ""; display: inline-block; width: 2px; height: 18px; background: var(--caret); vertical-align: -3px; margin-left: 1px; }
+.pnum { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); color: var(--muted); }
+
+/* 3막 구조 */
+.struct { flex: 1; background: var(--desk); padding: 12px; overflow: hidden; }
+.card { background: #fff; border-radius: 12px; padding: 12px; }
+.phases { display: flex; gap: 6px; margin-top: 10px; }
+.ph { flex: 1; height: 32px; border-radius: 8px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
+.act { margin-top: 10px; background: #fff; border-radius: 12px; overflow: hidden; }
+.act-head { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 16px; font-weight: 800; }
+.act-head .meta { font-size: 13px; color: var(--muted); font-weight: 500; }
+.chip { margin-left: auto; font-size: 13px; font-weight: 600; border: 1px solid currentColor; border-radius: 8px; padding: 3px 9px; background: #fff; white-space: nowrap; }
+.srow { height: 44px; display: flex; align-items: center; font-size: 15px; border-top: 1px solid #eeece7; }
+.srow .band { width: 5px; align-self: stretch; }
+.srow .t { padding-left: 12px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow .beat { width: 42%; align-self: stretch; padding: 4px 6px; }
+.srow .beat div { height: 100%; border-radius: 7px; font-size: 13px; font-weight: 700; display: flex; align-items: center; padding-left: 10px; }
+
+/* 아이폰 */
+body.phone { width: 393px; height: 852px; }
+body.phone .app { width: 393px; height: 852px; }
+.phone .status { height: 54px; padding: 18px 32px 0; font-size: 16px; }
+.phone-bar { height: 52px; display: flex; align-items: center; padding: 0 6px; border-bottom: 1px solid var(--border); }
+.phone-bar .ttl { flex: 1; text-align: center; font-weight: 700; font-size: 17px; }
+.seg { display: flex; background: #e7e5e0; border-radius: 9px; padding: 2px; margin: 8px 12px; }
+.seg div { flex: 1; text-align: center; font-size: 14px; font-weight: 600; padding: 6px 0; border-radius: 7px; color: var(--muted); }
+.seg .on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.reflow { flex: 1; overflow: hidden; background: #fff; padding: 10px 20px; font-family: var(--font-script); font-size: 15px; line-height: 21px; }
+.reflow p { white-space: pre-wrap; word-break: break-all; }
+.reflow .g { margin-top: 18px; }
+.reflow .sc { font-weight: 700; word-break: keep-all; }
+.reflow .ch { margin-left: 34%; word-break: keep-all; margin-top: 18px; }
+.reflow .pa { margin-left: 24%; margin-right: 14%; word-break: keep-all; }
+.reflow .di { margin-left: 14%; margin-right: 6%; }
+.reflow .tr { text-align: right; }
+.reflow .pg { margin: 16px -20px 0; border-top: 1px dashed #d6d3cc; text-align: right; font-family: var(--font-ui); font-size: 12px; color: var(--muted); padding: 3px 20px 0; }
+.reflow .cursor::after { content: ""; display: inline-block; width: 2px; height: 17px; background: var(--caret); vertical-align: -3px; margin-left: 1px; }
+.elbar { flex: none; display: flex; gap: 6px; padding: 8px 8px; overflow: hidden; background: #d3d6dc; }
+.elbar div { flex: none; height: 38px; padding: 0 12px; border-radius: 8px; background: #fff; display: flex; align-items: center; font-size: 15px; font-weight: 600; box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.elbar .on { background: var(--caret); color: #fff; }
+.kbd { flex: none; height: 291px; background: #d3d6dc; padding: 6px 3px; display: grid; grid-template-rows: repeat(4, 1fr); gap: 11px; padding-bottom: 46px; }
+.kr { display: flex; gap: 6px; justify-content: center; }
+.kr div { width: 33px; background: #fff; border-radius: 5px; box-shadow: 0 1px 0 rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; font-size: 21px; }
+.kr .w { width: 44px; background: #abb0ba; font-size: 15px; }
+.kr .sp { width: 190px; font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const device = q.get("d") || "ipad13";
+const split = q.get("s") === "1";
+const overlay = q.get("o") === "1";
+
+const ICON = {
+  sidebar: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15"/></svg>',
+  guide: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.8"/><path d="M12 16.6v.2"/></svg>',
+  split: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M12 4.5v15"/></svg>',
+  structure: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15M15 4.5v15"/></svg>',
+  stats: '<svg viewBox="0 0 24 24"><path d="M5 19V11M10 19V6M15 19v-9M20 19H4"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  doc: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 11h6M9 15h6"/></svg>',
+  rev: '<svg viewBox="0 0 24 24"><rect x="5" y="6" width="12" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+};
+
+// 원고 (samples/short-5p.fountain 앞부분)
+const SCRIPT = [
+  ["trans", "FADE IN:"],
+  ["scene", "내부. 동네 체육관 - 밤", "1."],
+  ["action", "형광등 하나가 깜빡인다. 낡은 링 위에 민재(34)가 혼자 서 있다. 땀에 젖은 붕대가 손목에서 풀려 내려온다."],
+  ["action+", "관중석은 텅 비어 있다. 벽에는 10년 전 챔피언 포스터가 누렇게 바래 있다."],
+  ["action+", "포스터 속 젊은 민재가 주먹을 치켜들고 웃고 있다."],
+  ["action", "민재, 로프에 등을 기대고 숨을 고른다."],
+  ["char", "민재"], ["paren", "(혼잣말로)"], ["dia", "딱 한 번만 더. 이번엔 진짜 마지막이야."],
+  ["action", "민재, 로프를 박차고 뛰어오른다. 공중에서 몸을 비틀어 두 발을 앞으로 뻗는다. 드롭킥."],
+  ["action+", "그러나 착지가 엉망이다. 매트 위로 그대로 떨어진다. 쿵."],
+  ["char", "관장 (O.S.)"], ["dia", "또 그거냐? 무릎 나간다고 몇 번을 말해."],
+  ["action", "민재, 대자로 누운 채 천장을 본다."],
+  ["char", "민재"], ["dia", "무릎은 원래 나가 있었어요, 관장님."],
+  ["action", "체육관 입구에서 관장(60대)이 걸어 들어온다. 손에 든 봉지에서 바나나 우유 두 개를 꺼낸다."],
+  ["char", "관장"], ["dia", "마셔. 내일 계약서 도장 찍으러 간다며."],
+  ["char", "민재"], ["paren", "(우유를 받으며)"], ["dia", "은퇴 계약서요. 해설위원 자리래요. 방송국에서 그러는데, 제 목소리가 링 위에서보다 마이크 앞에서 더 좋대요.", "cursor"],
+  ["char", "관장"], ["dia", "틀린 말은 아니지."],
+  ["action", "둘, 나란히 앉아 우유를 마신다. 빨대 소리만 체육관에 울린다."],
+  ["trans", "CUT TO:"],
+  ["scene", "외부. 체육관 앞 골목 - 밤", "2."],
+  ["action", "비가 내린다. 수아(23)가 우산도 없이 체육관 간판을 올려다본다."],
+];
+
+function paperHTML() {
+  let h = '<div class="paper">';
+  for (const [k, t, extra] of SCRIPT) {
+    const cls = { trans: "trans gap", scene: "scene gap", action: "gap", "action+": "", char: "char gap", paren: "paren", dia: "dia" }[k];
+    const cur = extra === "cursor" ? " cursor" : "";
+    const n = k === "scene" ? ` data-n="${extra}"` : "";
+    h += `<div class="l ${cls}${cur}"${n}>${t}</div>`;
+  }
+  return h + '<div class="pnum">1.</div></div>';
+}
+
+function reflowHTML() {
+  let h = '<div class="reflow">';
+  for (const [k, t, extra] of SCRIPT.slice(0, 22)) {
+    const cls = { trans: "tr g", scene: "sc g", action: "g", "action+": "", char: "ch", paren: "pa", dia: "di" }[k];
+    const txt = k === "scene" ? `${extra} ${t}` : t;
+    const cur = extra === "cursor" ? " cursor" : "";
+    h += `<p class="${cls}${cur}">${txt}</p>`;
+  }
+  return h + "</div>";
+}
+
+function deskHTML(width, scale, label) {
+  return `<div class="desk" style="${width ? `width:${width}px;flex:none` : ""}">
+    <div class="paper-wrap" style="transform: translateX(-50%) scale(${scale})">${paperHTML()}</div>
+  </div>`;
+}
+
+function sidebarHTML(w) {
+  return `<div class="sidebar" style="width:${w}px">
+    <div class="sb-title">드롭킥</div>
+    <div class="search">문서, 씬, 인물 찾기</div>
+    <div class="row"><span class="chev">›</span>${ICON.folder}개요</div>
+    <div class="row script"><span class="chev">⌄</span>${ICON.doc}메인 스크립트</div>
+    <div class="row scene cur">1. 내부. 동네 체육관 - 밤</div>
+    <div class="row scene">2. 외부. 체육관 앞 골목 - 밤</div>
+    <div class="row scene">3. 내부. 동네 체육관 - 밤</div>
+    <div class="row"><span class="chev">›</span>${ICON.folder}인물 설정</div>
+    <div class="row"><span class="chev">›</span>${ICON.folder}메모</div>
+    <div class="row"><span class="chev">›</span>${ICON.folder}기타</div>
+    <div class="sep"></div>
+    <div class="row"><span class="chev">›</span>${ICON.rev}수정고</div>
+    <div class="row"><span class="chev">›</span>${ICON.trash}휴지통</div>
+  </div>`;
+}
+
+function toolbarHTML(opts) {
+  const els = ["씬헤딩", "액션", "인물", "대사", "괄호지문", "서브헤더", "전환"];
+  const shown = opts.compactEls ? ["씬헤딩", "액션", "인물", "대사", "괄호지문", "전환"] : els;
+  return `<div class="toolbar">
+    <span class="btn ${opts.sidebar ? "on" : ""}">${ICON.sidebar}</span>
+    <span class="btn file-btn">파일 ⋯</span>
+    <span class="btn">${ICON.guide}</span>
+    <div class="elements">${shown.map((e) => `<span class="btn ${e === "대사" ? "on" : ""}">${e}</span>`).join("")}</div>
+    <div class="right">
+      <span class="btn ${opts.split ? "on" : ""}">${ICON.split}</span>
+      <span class="btn">${ICON.structure}</span>
+      <span class="btn">${ICON.stats}</span>
+    </div>
+  </div>`;
+}
+
+function footerHTML() {
+  return `<div class="footer"><b>대사</b><span><span class="key">⏎</span> 인물</span><span><span class="key">Tab</span> 괄호지문</span>
+    <div class="r"><span><b>1</b> / 5페이지</span><span>씬 3개</span><span>장소 2개</span></div></div>`;
+}
+
+function paneHead(n, name, zoom, focus) {
+  return `<div class="pane-head ${focus ? "focus" : ""}"><span class="lbl">화면 ${n}</span><span class="sel">${name} <span style="color:var(--muted)">⌄</span></span>
+    ${zoom ? `<span class="zoom"><span>−</span><b>${zoom}%</b><span>+</span></span>` : `<span class="zoom"></span>`}</div>`;
+}
+
+function structureHTML(narrow) {
+  const acts = [
+    ["1막", "var(--a1)", "#e3edfa", ["오프닝 이미지", "주제 제시"], [["1. 내부. 동네 체육관 - 밤", "오프닝 이미지"], ["2. 외부. 체육관 앞 골목 - 밤", "설정"], ["3. 내부. 동네 체육관 - 밤", ""]]],
+    ["2막 전반", "var(--a2)", "#f7ecd8", ["B 스토리", "재미와 놀이"], [["4. 내부. 편의점 - 낮", "2막 진입"], ["5. 내부. 동네 체육관 - 새벽", ""]]],
+    ["2막 후반", "var(--a3)", "#f8e1db", ["악당이 다가오다"], [["6. 외부. 한강 둔치 - 밤", ""]]],
+    ["3막", "var(--a4)", "#dcf1ef", ["피날레"], []],
+  ];
+  let h = `<div class="struct"><div class="card"><div style="font-size:17px;font-weight:800">3막 구조</div>
+    <div class="phases">${acts.map(([n, c, b]) => `<div class="ph" style="background:${b};color:${c}">${n}</div>`).join("")}</div></div>`;
+  for (const [n, c, b, chips, scenes] of acts) {
+    h += `<div class="act"><div class="act-head" style="background:${b};color:${c}"># ${n} <span class="meta">씬 ${scenes.length}</span>
+      ${chips.slice(0, narrow ? 1 : 2).map((x, i) => `<span class="chip" style="${i ? "margin-left:6px" : ""}">${x}</span>`).join("")}${narrow && chips.length > 1 ? `<span class="chip" style="margin-left:6px">+${chips.length - 1}</span>` : ""}</div>`;
+    for (const [t, beat] of scenes) {
+      h += `<div class="srow"><span class="band" style="background:${c}"></span><span class="t">${t}</span><span class="beat">${beat ? `<div style="background:${b};color:${c}">${beat}</div>` : ""}</span></div>`;
+    }
+    h += "</div>";
+  }
+  return h + "</div>";
+}
+
+const PAPER_EXTRA = 48; // 좌우 여백
+const fit = (w) => Math.min(1, (w - PAPER_EXTRA) / 816);
+
+function ipad(W, H, sidebarW, splitRatio) {
+  const app = document.getElementById("app");
+  let body = "";
+  if (!split) {
+    const deskW = W - sidebarW;
+    const s = fit(deskW);
+    body = (sidebarW ? sidebarHTML(sidebarW) : "") + deskHTML(0, s);
+    if (overlay) body += `<div class="dim"></div><div class="overlay-sb">${sidebarHTML(320)}</div>`;
+  } else {
+    const left = Math.round(W * splitRatio);
+    const s = Math.floor(fit(left) * 100) / 100;
+    body = `<div class="pane" style="width:${left}px;flex:none">${paneHead(1, "메인 스크립트", Math.round(s * 100), true)}${deskHTML(0, s)}</div>
+      <div class="pane" style="flex:1">${paneHead(2, "3막 구조", 0, false)}${structureHTML(W - left < 520)}</div>`;
+  }
+  app.innerHTML = `<div class="status"><span>오후 9:41  12월 9일 수요일</span><span>100%</span></div>
+    ${toolbarHTML({ sidebar: (!!sidebarW && !split) || overlay, split, compactEls: W < 1200 })}
+    <div class="main">${body}</div>${footerHTML()}<div class="home"></div>`;
+}
+
+function iphone() {
+  document.body.classList.add("phone");
+  document.getElementById("app").innerHTML = `
+    <div class="status"><span>9:41</span><span>100%</span></div>
+    <div class="phone-bar"><span class="btn">${ICON.menu}</span><span class="ttl">메인 스크립트</span><span class="btn">${ICON.more}</span></div>
+    <div class="seg"><div>읽기</div><div class="on">고치기</div></div>
+    ${reflowHTML()}
+    <div class="elbar"><div>씬헤딩</div><div>액션</div><div>인물</div><div class="on">대사</div><div>괄호지문</div><div>전환</div></div>
+    <div class="kbd">
+      <div class="kr">${"ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ".split("").map((c) => `<div>${c}</div>`).join("")}</div>
+      <div class="kr">${"ㅁㄴㅇㄹㅎㅗㅓㅏㅣ".split("").map((c) => `<div>${c}</div>`).join("")}</div>
+      <div class="kr"><div class="w">⇧</div>${"ㅋㅌㅊㅍㅠㅜㅡ".split("").map((c) => `<div>${c}</div>`).join("")}<div class="w">⌫</div></div>
+      <div class="kr"><div class="w">123</div><div class="w">🌐</div><div class="sp">스페이스</div><div class="w" style="width:88px">줄바꿈</div></div>
+    </div>`;
+}
+
+if (device === "ipad13") ipad(1376, 1032, 300, 0.6);
+if (device === "ipad11") ipad(1194, 834, 280, 0.6);
+if (device === "mini") ipad(1133, 744, 0, 0.62);
+if (device === "iphone") iphone();
+</script>
+</body>
+</html>

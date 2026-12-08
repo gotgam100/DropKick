@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DropKick 아이폰 화면 시안</title>
+<style>
+@font-face { font-family: "Courier Prime"; src: url("../../../public/fonts/CourierPrime-Regular.ttf"); }
+@font-face { font-family: "Courier Prime"; font-weight: 700; src: url("../../../public/fonts/CourierPrime-Bold.ttf"); }
+@font-face { font-family: "Nanum Gothic Coding"; size-adjust: 91.6667%; src: url("../../../public/fonts/NanumGothicCoding-Regular.ttf"); }
+@font-face { font-family: "Nanum Gothic Coding"; font-weight: 700; size-adjust: 91.6667%; src: url("../../../public/fonts/NanumGothicCoding-Bold.ttf"); }
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  --font-script: "Courier Prime", "Nanum Gothic Coding", monospace;
+  --desk: #e9e7e2; --chrome: #f6f5f2; --border: #dcd9d2; --ink: #1d1d1f; --muted: #77746d; --caret: #d4472b;
+  --a1: #2a78d6; --a2: #c98a12; --a3: #d4472b; --a4: #2aa39a;
+  --b1: #e3edfa; --b2: #f7ecd8; --b3: #f8e1db; --b4: #dcf1ef;
+  --line: 20.796875px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 393px; height: 852px; overflow: hidden; background: var(--chrome); color: var(--ink); font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
+.app { width: 393px; height: 852px; display: flex; flex-direction: column; position: relative; }
+.status { height: 54px; flex: none; display: flex; justify-content: space-between; padding: 18px 32px 0; font-size: 16px; font-weight: 600; }
+.bar { height: 50px; flex: none; display: flex; align-items: center; padding: 0 6px; }
+.bar .ttl { flex: 1; text-align: center; font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .big { flex: 1; font-weight: 800; font-size: 30px; padding-left: 10px; }
+.btn { min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); font-size: 16px; }
+.btn.accent { color: var(--caret); font-weight: 600; padding: 0 8px; }
+svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.controls { flex: none; display: flex; gap: 8px; padding: 2px 12px 8px; border-bottom: 1px solid var(--border); }
+.seg { display: flex; background: #e7e5e0; border-radius: 9px; padding: 2px; flex: 1; }
+.seg div { flex: 1; text-align: center; font-size: 14px; font-weight: 600; padding: 6px 0; border-radius: 7px; color: var(--muted); white-space: nowrap; }
+.seg .on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.content { flex: 1; overflow: hidden; position: relative; min-height: 0; }
+.tabs { flex: none; height: 83px; border-top: 1px solid var(--border); display: flex; padding-top: 6px; background: rgba(246,245,242,.96); }
+.tabs div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: #9a968e; }
+.tabs .on { color: var(--caret); }
+.tabs svg { width: 26px; height: 26px; }
+.homebar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.85); }
+
+/* 폰 맞춤 원고 */
+.reflow { height: 100%; background: #fff; padding: 14px 20px; font-family: var(--font-script); font-size: 15px; line-height: 21px; overflow: hidden; }
+.reflow p { white-space: pre-wrap; word-break: break-all; }
+.reflow .g { margin-top: 18px; }
+.reflow .sc { font-weight: 700; word-break: keep-all; }
+.reflow .ch { margin-left: 34%; word-break: keep-all; margin-top: 18px; }
+.reflow .pa { margin-left: 24%; margin-right: 14%; word-break: keep-all; }
+.reflow .di { margin-left: 14%; margin-right: 6%; }
+.reflow .tr { text-align: right; }
+.reflow .pg { margin: 18px -20px 0; border-top: 1px dashed #cfcbc3; font-family: var(--font-ui); font-size: 12px; color: var(--muted); padding: 3px 20px 0; text-align: right; }
+.reflow .cursor::after { content: ""; display: inline-block; width: 2px; height: 17px; background: var(--caret); vertical-align: -3px; margin-left: 1px; }
+
+/* 종이 보기 */
+.desk { height: 100%; background: var(--desk); overflow: hidden; position: relative; }
+.paper-wrap { position: absolute; left: 50%; transform-origin: top center; }
+.paper { width: 816px; height: 1056px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.08); position: relative; font-family: var(--font-script); font-size: 16px; line-height: var(--line); padding-top: 96px; }
+.l { margin-left: 144px; width: 576px; white-space: pre-wrap; word-break: break-all; }
+.l.gap { margin-top: var(--line); }
+.l.scene { font-weight: 700; word-break: keep-all; position: relative; }
+.l.scene::before { content: attr(data-n); position: absolute; left: -54px; }
+.l.char { margin-left: 355px; width: 300px; word-break: keep-all; }
+.l.paren { margin-left: 298px; width: 230px; word-break: keep-all; }
+.l.dia { margin-left: 240px; width: 336px; }
+.l.trans { text-align: right; word-break: keep-all; }
+.pnum { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); color: var(--muted); }
+.hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(29,29,31,.82); color: #fff; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 18px; white-space: nowrap; }
+.pagebadge { position: absolute; right: 12px; top: 10px; background: rgba(29,29,31,.7); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 10px; }
+
+/* 키보드 */
+.elbar { flex: none; display: flex; gap: 6px; padding: 8px; overflow: hidden; background: #d3d6dc; }
+.elbar div { flex: none; height: 38px; padding: 0 12px; border-radius: 8px; background: #fff; display: flex; align-items: center; font-size: 15px; font-weight: 600; box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.elbar .on { background: var(--caret); color: #fff; }
+.kbd { flex: none; height: 291px; background: #d3d6dc; padding: 6px 3px 46px; display: grid; grid-template-rows: repeat(4, 1fr); gap: 11px; }
+.kr { display: flex; gap: 6px; justify-content: center; }
+.kr div { width: 33px; background: #fff; border-radius: 5px; box-shadow: 0 1px 0 rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; font-size: 21px; }
+.kr .w { width: 44px; background: #abb0ba; font-size: 15px; }
+.kr .sp { width: 190px; font-size: 16px; }
+
+/* 목록 */
+.list { padding: 6px 16px; }
+.search { height: 38px; background: #e7e5e0; border-radius: 10px; color: #9a968e; font-size: 16px; display: flex; align-items: center; padding: 0 12px; margin: 0 0 12px; }
+.group { background: #fff; border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
+.gtitle { font-size: 13px; color: var(--muted); font-weight: 600; padding: 0 6px 6px; }
+.item { min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font-size: 17px; border-top: 1px solid #eeece7; }
+.item:first-child { border-top: 0; }
+.item svg { width: 22px; height: 22px; stroke: var(--muted); flex: none; }
+.item .r { margin-left: auto; color: #b6b2aa; font-size: 15px; }
+.item.sub { padding-left: 48px; font-size: 16px; }
+.item.cur { font-weight: 700; }
+.item.cur svg { stroke: var(--caret); }
+.item .act { font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 5px; }
+
+/* 3막 구조 */
+.struct { height: 100%; background: var(--desk); padding: 10px 12px; overflow: hidden; }
+.phases { display: flex; gap: 4px; margin-bottom: 10px; }
+.ph { flex: 1; height: 30px; border-radius: 7px; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.act { background: #fff; border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
+.act-head { height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 16px; font-weight: 800; }
+.act-head .meta { font-size: 12px; color: var(--muted); font-weight: 500; }
+.srow { min-height: 44px; display: flex; align-items: center; font-size: 15px; border-top: 1px solid #eeece7; }
+.srow .band { width: 5px; align-self: stretch; }
+.srow .t { padding: 0 10px 0 12px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow .beat { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; margin-right: 10px; white-space: nowrap; }
+.note { font-size: 13px; color: var(--muted); text-align: center; padding: 4px 0 8px; }
+
+/* 통계 */
+.stats { height: 100%; padding: 10px 16px; overflow: hidden; }
+.hero { display: flex; gap: 10px; margin-bottom: 14px; }
+.hero div { flex: 1; background: #fff; border-radius: 12px; padding: 12px 14px; }
+.hero b { display: block; font-size: 30px; font-weight: 800; }
+.hero span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.mini4 { display: flex; background: #fff; border-radius: 12px; margin-bottom: 14px; }
+.mini4 div { flex: 1; text-align: center; padding: 10px 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+.mini4 b { display: block; font-size: 19px; color: var(--ink); }
+.flow { background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+.flowbar { display: flex; gap: 2px; height: 22px; margin: 8px 0 6px; }
+.flowbar div { border-radius: 3px; }
+.flowlbl { display: flex; font-size: 11px; color: var(--muted); font-weight: 600; }
+.bars .item { gap: 10px; }
+.bars .nm { width: 52px; font-size: 16px; }
+.bars .track { flex: 1; height: 10px; background: #f0eee9; border-radius: 5px; overflow: hidden; }
+.bars .fill { height: 100%; background: var(--caret); border-radius: 5px; }
+.bars .n { width: 40px; text-align: right; font-size: 14px; color: var(--muted); }
+
+/* 문서 */
+.doc { height: 100%; background: #fff; padding: 18px 22px; font-size: 17px; line-height: 1.6; overflow: hidden; }
+.doc h1 { font-size: 26px; margin-bottom: 10px; }
+.doc h2 { font-size: 19px; margin: 18px 0 6px; }
+.doc li { margin-left: 4px; list-style: none; }
+.doc li::before { content: "•"; color: var(--caret); margin-right: 10px; }
+.doc blockquote { border-left: 3px solid var(--border); padding-left: 12px; color: var(--muted); margin-top: 12px; }
+
+/* 더보기 시트 */
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.28); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--chrome); border-radius: 16px 16px 0 0; padding: 8px 16px 40px; }
+.grab { width: 38px; height: 5px; background: #c9c5bd; border-radius: 3px; margin: 0 auto 12px; }
+.sheet .item { background: #fff; }
+.sheet .group .item svg { stroke: var(--ink); }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+const view = new URLSearchParams(location.search).get("v") || "read";
+const I = {
+  menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+  script: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 11h6M9 15h6"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></svg>',
+  struct: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15M15 4.5v15"/></svg>',
+  stats: '<svg viewBox="0 0 24 24"><path d="M5 19V11M10 19V6M15 19v-9M20 19H4"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  doc: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/></svg>',
+  rev: '<svg viewBox="0 0 24 24"><rect x="5" y="6" width="12" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
+  page: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+  guide: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.8"/><path d="M12 16.6v.2"/></svg>',
+  box: '<svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>',
+};
+
+const SCRIPT = [
+  ["trans", "FADE IN:"],
+  ["scene", "내부. 동네 체육관 - 밤", "1."],
+  ["action", "형광등 하나가 깜빡인다. 낡은 링 위에 민재(34)가 혼자 서 있다. 땀에 젖은 붕대가 손목에서 풀려 내려온다."],
+  ["action+", "관중석은 텅 비어 있다. 벽에는 10년 전 챔피언 포스터가 누렇게 바래 있다."],
+  ["action+", "포스터 속 젊은 민재가 주먹을 치켜들고 웃고 있다."],
+  ["action", "민재, 로프에 등을 기대고 숨을 고른다."],
+  ["char", "민재"], ["paren", "(혼잣말로)"], ["dia", "딱 한 번만 더. 이번엔 진짜 마지막이야."],
+  ["action", "민재, 로프를 박차고 뛰어오른다. 공중에서 몸을 비틀어 두 발을 앞으로 뻗는다. 드롭킥."],
+  ["action+", "그러나 착지가 엉망이다. 매트 위로 그대로 떨어진다. 쿵."],
+  ["char", "관장 (O.S.)"], ["dia", "또 그거냐? 무릎 나간다고 몇 번을 말해."],
+  ["action", "민재, 대자로 누운 채 천장을 본다."],
+  ["char", "민재"], ["dia", "무릎은 원래 나가 있었어요, 관장님."],
+  ["action", "체육관 입구에서 관장(60대)이 걸어 들어온다. 손에 든 봉지에서 바나나 우유 두 개를 꺼낸다."],
+  ["char", "관장"], ["dia", "마셔. 내일 계약서 도장 찍으러 간다며."],
+  ["char", "민재"], ["paren", "(우유를 받으며)"], ["dia", "은퇴 계약서요. 해설위원 자리래요. 방송국에서 그러는데, 제 목소리가 링 위에서보다 마이크 앞에서 더 좋대요."],
+  ["char", "관장"], ["dia", "틀린 말은 아니지."],
+  ["action", "둘, 나란히 앉아 우유를 마신다. 빨대 소리만 체육관에 울린다."],
+  ["trans", "CUT TO:"],
+  ["scene", "외부. 체육관 앞 골목 - 밤", "2."],
+  ["action", "비가 내린다. 수아(23)가 우산도 없이 체육관 간판을 올려다본다."],
+];
+
+function reflow(cursorAt, pageAfter) {
+  let h = '<div class="reflow">';
+  SCRIPT.forEach(([k, t, extra], i) => {
+    const cls = { trans: "tr g", scene: "sc g", action: "g", "action+": "", char: "ch", paren: "pa", dia: "di" }[k];
+    const txt = k === "scene" ? `${extra} ${t}` : t;
+    h += `<p class="${cls}${i === cursorAt ? " cursor" : ""}">${txt}</p>`;
+    if (i === pageAfter) h += '<div class="pg">1쪽 끝 · 2쪽</div>';
+  });
+  return h + "</div>";
+}
+
+function paper(num) {
+  let h = '<div class="paper">';
+  for (const [k, t, extra] of SCRIPT) {
+    const cls = { trans: "trans gap", scene: "scene gap", action: "gap", "action+": "", char: "char gap", paren: "paren", dia: "dia" }[k];
+    h += `<div class="l ${cls}"${k === "scene" ? ` data-n="${extra}"` : ""}>${t}</div>`;
+  }
+  return h + `<div class="pnum">${num}.</div></div>`;
+}
+
+const tabs = (on) => `<div class="tabs">
+  ${[["원고", I.script], ["목록", I.list], ["3막 구조", I.struct], ["통계", I.stats]].map(([n, ic]) => `<div class="${n === on ? "on" : ""}">${ic}${n}</div>`).join("")}
+</div><div class="homebar"></div>`;
+
+const scriptTop = (edit, paperMode) => `
+  <div class="bar"><span class="btn">${I.search}</span><span class="ttl">메인 스크립트</span><span class="btn">${I.more}</span></div>
+  <div class="controls">
+    <div class="seg"><div class="${edit ? "" : "on"}">읽기</div><div class="${edit ? "on" : ""}">고치기</div></div>
+    <div class="seg"><div class="${paperMode ? "" : "on"}">폰 맞춤</div><div class="${paperMode ? "on" : ""}">종이(PDF)</div></div>
+  </div>`;
+
+const kbd = `<div class="elbar"><div>씬헤딩</div><div>액션</div><div>인물</div><div class="on">대사</div><div>괄호지문</div><div>전환</div></div>
+  <div class="kbd">
+    <div class="kr">${"ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ".split("").map((c) => `<div>${c}</div>`).join("")}</div>
+    <div class="kr">${"ㅁㄴㅇㄹㅎㅗㅓㅏㅣ".split("").map((c) => `<div>${c}</div>`).join("")}</div>
+    <div class="kr"><div class="w">⇧</div>${"ㅋㅌㅊㅍㅠㅜㅡ".split("").map((c) => `<div>${c}</div>`).join("")}<div class="w">⌫</div></div>
+    <div class="kr"><div class="w">123</div><div class="w">🌐</div><div class="sp">스페이스</div><div class="w" style="width:88px">줄바꿈</div></div>
+  </div>`;
+
+const status = '<div class="status"><span>9:41</span><span>100%</span></div>';
+let html = status;
+
+if (view === "read") {
+  html += scriptTop(false, false) + `<div class="content">${reflow(-1, 18)}</div>` + tabs("원고");
+}
+if (view === "paper") {
+  const s = (393 - 20) / 816;
+  html += scriptTop(false, true) + `<div class="content"><div class="desk">
+    <div class="paper-wrap" style="top:10px;transform:translateX(-50%) scale(${s})">${paper(1)}</div>
+    <div class="paper-wrap" style="top:${10 + 1056 * s + 10}px;transform:translateX(-50%) scale(${s})">${paper(2)}</div>
+    <span class="pagebadge">1 / 5쪽</span>
+    <span class="hint">두 손가락으로 벌리면 크게 보여요</span>
+  </div></div>` + tabs("원고");
+}
+if (view === "edit") {
+  html += scriptTop(true, false) + `<div class="content">${reflow(8, -1)}</div>` + kbd;
+}
+if (view === "list") {
+  html += `<div class="bar"><span class="big">드롭킥</span><span class="btn">${I.more}</span></div>
+  <div class="content"><div class="list">
+    <div class="search">문서, 씬, 인물 찾기</div>
+    <div class="gtitle">씬 — 메인 스크립트</div>
+    <div class="group">
+      <div class="item"><span class="act" style="background:var(--b1);color:var(--a1)">1막</span>1. 내부. 동네 체육관 - 밤</div>
+      <div class="item sub" style="color:var(--muted);font-size:15px">민재, 은퇴를 앞두고 마지막 드롭킥</div>
+      <div class="item"><span class="act" style="background:var(--b1);color:var(--a1)">1막</span>2. 외부. 체육관 앞 골목 - 밤</div>
+      <div class="item"><span class="act" style="background:var(--b1);color:var(--a1)">1막</span>3. 내부. 동네 체육관 - 밤</div>
+      <div class="item" style="color:var(--caret);font-size:15px">씬 7개 모두 보기<span class="r">›</span></div>
+    </div>
+    <div class="gtitle">문서</div>
+    <div class="group">
+      <div class="item cur">${I.script}메인 스크립트<span class="r">›</span></div>
+      <div class="item">${I.folder}개요<span class="r">›</span></div>
+      <div class="item">${I.folder}인물 설정<span class="r">3 ›</span></div>
+      <div class="item">${I.folder}메모<span class="r">›</span></div>
+      <div class="item">${I.rev}수정고<span class="r">2 ›</span></div>
+      <div class="item">${I.trash}휴지통<span class="r">›</span></div>
+    </div>
+  </div></div>` + tabs("목록");
+}
+if (view === "structure") {
+  const acts = [
+    ["1막", "a1", "b1", [["1. 내부. 동네 체육관 - 밤", "오프닝 이미지"], ["2. 외부. 체육관 앞 골목 - 밤", "설정"], ["3. 내부. 동네 체육관 - 밤", ""]]],
+    ["2막 전반", "a2", "b2", [["4. 내부. 편의점 - 낮", "2막 진입"], ["5. 내부. 동네 체육관 - 새벽", "재미와 놀이"]]],
+    ["2막 후반", "a3", "b3", [["6. 외부. 한강 둔치 - 밤", "악당이 다가오다"]]],
+    ["3막", "a4", "b4", [["7. 내부. 경기장 - 밤", "피날레"]]],
+  ];
+  html += `<div class="bar"><span class="big">3막 구조</span><span class="btn">${I.guide}</span></div>
+  <div class="content"><div class="struct">
+    <div class="phases">${acts.map(([n, a, b]) => `<div class="ph" style="background:var(--${b});color:var(--${a})">${n}</div>`).join("")}</div>
+    ${acts.map(([n, a, b, sc]) => `<div class="act"><div class="act-head" style="background:var(--${b});color:var(--${a})"># ${n}<span class="meta">씬 ${sc.length}</span></div>
+      ${sc.map(([t, beat]) => `<div class="srow"><span class="band" style="background:var(--${a})"></span><span class="t">${t}</span>${beat ? `<span class="beat" style="background:var(--${b});color:var(--${a})">${beat}</span>` : ""}</div>`).join("")}</div>`).join("")}
+    <div class="note">비트 놓기·옮기기는 아이패드·맥에서</div>
+  </div></div>` + tabs("3막 구조");
+}
+if (view === "stats") {
+  const people = [["민재", 42], ["수아", 35], ["관장", 23]];
+  html += `<div class="bar"><span class="big">통계</span></div>
+  <div class="content"><div class="stats">
+    <div class="hero"><div><span>페이지</span><b>5</b></div><div><span>러닝타임</span><b>약 4분</b></div></div>
+    <div class="mini4"><div><b>7</b>씬</div><div><b>3</b>인물</div><div><b>5</b>장소</div><div><b>2,140</b>글자</div></div>
+    <div class="flow"><div style="font-size:15px;font-weight:700">이야기 흐름</div>
+      <div class="flowbar"><div style="flex:3;background:var(--a1)"></div><div style="flex:2;background:var(--a2)"></div><div style="flex:1;background:var(--a3)"></div><div style="flex:1;background:var(--a4)"></div></div>
+      <div class="flowlbl"><span style="flex:3">1막</span><span style="flex:2">2막 전반</span><span style="flex:1">2막 후반</span><span style="flex:1">3막</span></div></div>
+    <div class="gtitle">인물별 대사량</div>
+    <div class="group bars">${people.map(([n, v]) => `<div class="item"><span class="nm">${n}</span><span class="track"><span class="fill" style="display:block;width:${v * 2.2}%"></span></span><span class="n">${v}%</span></div>`).join("")}</div>
+    <div class="gtitle">장소별 씬</div>
+    <div class="group"><div class="item">동네 체육관<span class="r">3</span></div><div class="item">체육관 앞 골목<span class="r">1</span></div><div class="item">편의점<span class="r">1</span></div></div>
+  </div></div>` + tabs("통계");
+}
+if (view === "doc") {
+  html += `<div class="bar"><span class="btn accent">${I.back}목록</span><span class="ttl">민재</span><span class="btn accent">고치기</span></div>
+  <div class="content"><div class="doc">
+    <h1>민재 (34)</h1>
+    <p>전직 프로레슬러. 2016년 신인왕. 무릎 부상으로 10년째 동네 체육관에서 혼자 연습한다.</p>
+    <h2>성격</h2>
+    <ul><li>말수가 적고 농담으로 넘긴다</li><li>지는 건 싫은데 이기는 법을 잊었다</li><li>후배 앞에서는 괜히 엄격하다</li></ul>
+    <h2>원하는 것 / 필요한 것</h2>
+    <ul><li>원하는 것: 조용한 은퇴, 해설위원 자리</li><li>필요한 것: 다시 링에 서는 용기</li></ul>
+    <blockquote>"무릎은 원래 나가 있었어요, 관장님."</blockquote>
+  </div></div>` + tabs("목록");
+}
+if (view === "more") {
+  html += scriptTop(false, false) + `<div class="content">${reflow(-1, 18)}</div>` + tabs("원고") + `<div class="dim"></div>
+  <div class="sheet"><div class="grab"></div>
+    <div class="group">
+      <div class="item">${I.share}PDF로 보내기<span class="r">공유</span></div>
+      <div class="item">${I.page}Word로 보내기<span class="r">공유</span></div>
+    </div>
+    <div class="group">
+      <div class="item">${I.rev}수정고로 보관</div>
+      <div class="item">${I.box}스크립트 설정</div>
+      <div class="item">${I.guide}작성 가이드</div>
+      <div class="item">${I.gear}설정</div>
+    </div>
+    <div class="group"><div class="item">${I.folder}다른 프로젝트 열기</div></div>
+  </div>`;
+}
+document.getElementById("app").innerHTML = html;
+</script>
+</body>
+</html>
