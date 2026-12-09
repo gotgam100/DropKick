@@ -8,6 +8,12 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: [react()],
 
+  // 아이폰·아이패드로 빌드할 때(tauri ios build / ios dev가 TAURI_ENV_PLATFORM=ios를 넘김) true:
+  // 맥 전용 부분(하단 명대사 목록)을 앱에서 아예 뺀다.
+  define: {
+    __IOS_BUILD__: JSON.stringify(process.env.TAURI_ENV_PLATFORM === "ios"),
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors

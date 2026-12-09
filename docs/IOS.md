@@ -241,3 +241,8 @@ cp target/aarch64-apple-ios-sim/debug/libdropkick_lib.a gen/apple/Externals/arm6
 ## 앱 아이콘
 
 아이패드·아이폰 아이콘(`src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset`)은 맥 아이콘 `design/app-icon-1024.png`에서 만든다. 맥 아이콘은 둥근 네모 바깥이 투명하고 여백이 있지만, iOS는 투명한 곳 없이 꽉 찬 네모를 받아 모서리를 스스로 둥글린다. 그래서 둥근 네모(1024 그림의 101~922 픽셀)만 잘라 투명한 모서리를 바탕색으로 채운 뒤 크기마다 줄여 넣었다. `npx tauri icon`은 다른 모양(Tauri 기본 아이콘)을 만들 수 있으니 쓰지 않는다.
+
+- **아이폰 움직임**: 시트·대화상자는 아래에서 올라오고(`mobile.css`), 닫히면 내려간다(`src/mobile/sheetMotion.ts`: React가 지운 바탕의 복사본을 잠깐 띄워 내려 보냄, 누를 수 없음). 비트 설명 시트도 올라오고, 아래 탭으로 화면을 바꾸면 살짝 나타난다. 움직임 줄이기 설정이면 끈다.
+- **아이폰 문구**: ⌘ 단축키·Tab·우클릭 안내는 아이폰에서 빼거나 "꾹 눌러"로 바꾼다(⏎는 키보드에 있어 둔다).
+- **하단 명대사 없음**: 아이폰·아이패드판에는 푸터 명대사와 설정의 "하단 명대사"·"나만의 명대사"가 없다. iOS로 빌드할 때(`TAURI_ENV_PLATFORM=ios`, `tauri ios build`가 넘김) `__IOS_BUILD__`로 명대사 목록이 앱에서 빠진다. 손으로 화면을 빌드할 때는 `TAURI_ENV_PLATFORM=ios npm run build`.
+- **이용약관 및 정책**: 아이폰 ⋯ 시트 맨 아래, 아이패드 파일 메뉴의 DropKick 정보 아래. Safari로 `POLICY_URL`(`MobileChrome.tsx`)을 연다.

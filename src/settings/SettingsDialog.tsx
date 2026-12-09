@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { TrashAutoEmptyDays } from "../project/trash";
-import { limitCustomQuotes } from "../footer/quoteFlow";
+import { limitCustomQuotes } from "../footer/customQuotes";
 import { automaticProjectFolder, cloudFolder, DEVICE_FOLDER_SETTING, folderLabel, isOldDefault } from "../project/projectFolder";
 import packageMenuImage from "./images/package-menu.png";
 import packageFilesImage from "./images/package-files.png";
@@ -312,8 +312,8 @@ export function SettingsDialog({
                   </button>
                   <Switch label="요소 도움말" checked={settings.showWritingHints} onChange={(v) => patch({ showWritingHints: v })} />
                 </Row>
-                {/* 아이폰은 푸터에 명대사 자리가 없어 이 설정을 감춘다 */}
-                {!IS_IPHONE && (
+                {/* 하단 명대사는 맥에서만 (아이폰·아이패드판에는 명대사를 넣지 않는다) */}
+                {!__IOS_BUILD__ && !IS_TOUCH_DEVICE && (
                 <Row
                   icon="quote"
                   tone="teal"

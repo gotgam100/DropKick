@@ -1868,7 +1868,7 @@ export function useProject(
           return runExclusive(async () => {
             const path = sessionRef.current.path;
             if (!path) {
-              await notify("아직 저장하지 않은 프로젝트입니다. 먼저 저장(⌘S)해 주세요.");
+              await notify(IS_IPHONE ? "아직 저장하지 않은 프로젝트입니다. 먼저 저장해 주세요." : "아직 저장하지 않은 프로젝트입니다. 먼저 저장(⌘S)해 주세요.");
               return;
             }
             try {

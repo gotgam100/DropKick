@@ -1,3 +1,4 @@
+import { IS_IPHONE } from "../platform";
 import { useEffect, useState } from "react";
 import { formatEighths, type ScriptAnalysis, type SceneSummary } from "../analysis/analyze";
 import { countPlaces, groupScenesByPlace } from "../analysis/places";
@@ -115,7 +116,7 @@ export function StatsPanel({
           <h3>이야기 흐름</h3>
           <div className="stat-card story-flow">
             {scenes.length === 0 ? (
-              <p className="panel-empty">씬헤딩(⌘1)을 쓰면 나타납니다.</p>
+              <p className="panel-empty">{IS_IPHONE ? "씬헤딩을 쓰면 나타납니다." : "씬헤딩(⌘1)을 쓰면 나타납니다."}</p>
             ) : (
               <>
                 <div className="flow-caret-row" aria-hidden="true">
@@ -216,7 +217,7 @@ export function StatsPanel({
           <h3>인물</h3>
           <div className="stat-card">
             {characters.length === 0 ? (
-              <p className="panel-empty">인물(⌘3)과 대사(⌘4)를 쓰면 나타납니다.</p>
+              <p className="panel-empty">{IS_IPHONE ? "인물과 대사를 쓰면 나타납니다." : "인물(⌘3)과 대사(⌘4)를 쓰면 나타납니다."}</p>
             ) : (
               <ul className="bar-list">
                 {characters.map((c) => (
@@ -305,7 +306,7 @@ export function StatsPanel({
           <h3>장소별 씬</h3>
           <div className="stat-card">
             {places.length === 0 ? (
-              <p className="panel-empty">씬헤딩(⌘1)을 쓰면 나타납니다.</p>
+              <p className="panel-empty">{IS_IPHONE ? "씬헤딩을 쓰면 나타납니다." : "씬헤딩(⌘1)을 쓰면 나타납니다."}</p>
             ) : (
               <ul className="place-list">
                 {places.map((g) => (

@@ -2,7 +2,7 @@
  * DropKick 앱 설정 관리 (로컬 저장소에 보관)
  */
 import type { LineStyle } from "../editor/styles";
-import { limitCustomQuotes } from "../footer/quoteFlow";
+import { limitCustomQuotes } from "../footer/customQuotes";
 import { DEFAULT_APP_SHORTCUTS, parseAppShortcuts, type AppShortcuts } from "./appShortcuts";
 import type { TrashAutoEmptyDays } from "../project/trash";
 

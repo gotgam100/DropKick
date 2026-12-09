@@ -1,16 +1,17 @@
 /**
  * 아이패드·아이폰 전용 화면 부품. 맥에서는 쓰지 않는다 (맥은 메뉴 막대가 있다).
  *
- * - SettingsButton / FileMenuButton: 아이패드 도구 막대 왼쪽 톱니(설정 창) · 열린 폴더(새 프로젝트·열기·저장·가져오기·PDF·Word·정보)
+ * - SettingsButton / FileMenuButton: 아이패드 도구 막대 왼쪽 톱니(설정 창) · 열린 폴더(새 프로젝트·열기·저장·가져오기·PDF·Word·정보·이용약관 및 정책)
  * - PhoneTopBar / PhoneTabBar / PhoneMoreSheet / PhoneElementBar: 아이폰 한 화면 배치
  *
  * 메뉴 명령은 맥 메뉴와 같은 "menu" 이벤트로 보내서, 처리하는 코드(useProject.ts, App.tsx)를 그대로 쓴다.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { EditorView } from "@codemirror/view";
 import { formatAvailability } from "../editor/scriptView";
 import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { LINE_STYLES, STYLE_LABELS, type LineStyle } from "../editor/styles";
 import type { PhoneScriptView } from "../platform";
 import "./mobile.css";
@@ -18,6 +19,18 @@ import "./mobile.css";
 /** 맥 메뉴 항목과 같은 이름(lib.rs build_menu)으로 보낸다 */
 export function runMenuCommand(id: string) {
   if (isTauri()) void emit("menu", id);
+}
+
+/** 이용약관·개인정보 처리방침·고객지원·오픈소스 라이선스 웹페이지 (Safari로 연다) */
+export const POLICY_URL = "https://gotgam100.github.io/DropKick/";
+
+/** 이용약관 및 정책 페이지를 Safari(기본 브라우저)로 연다 */
+export function openPolicies() {
+  if (!isTauri()) {
+    window.open(POLICY_URL, "_blank", "noopener,noreferrer");
+    return;
+  }
+  void openUrl(POLICY_URL).catch(() => window.open(POLICY_URL, "_blank", "noopener,noreferrer"));
 }
 
 type MenuItem = { id: string; label: string } | "divider";
@@ -35,6 +48,7 @@ const FILE_MENU: MenuItem[] = [
   { id: "export_docx", label: "Word 내보내기…" },
   "divider",
   { id: "about_dropkick", label: "DropKick 정보" },
+  { id: "open_policies", label: "이용약관 및 정책" },
 ];
 
 /** 아이패드 톱니: 설정 창만 바로 연다 */
@@ -92,7 +106,8 @@ export function FileMenuButton() {
                   role="menuitem"
                   onClick={() => {
                     setAt(null);
-                    runMenuCommand(item.id);
+                    if (item.id === "open_policies") openPolicies();
+                    else runMenuCommand(item.id);
                   }}
                 >
                   {item.label}
@@ -192,6 +207,12 @@ const SHEET_ICONS = {
       <path d="M8 4v5h7V4M8 20v-6h8v6" />
     </>
   ),
+  policies: (
+    <>
+      <path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z" />
+      <path d="M9 12l2.2 2.2L15.5 10" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 function SheetIcon({ children }: { children: ReactNode }) {
@@ -210,16 +231,28 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-export function PhoneTabBar({ current, onPick }: { current: PhoneTab; onPick: (tab: PhoneTab) => void }) {
+export function PhoneTabBar({
+  current,
+  settingsOpen,
+  onPick,
+  onSettings,
+}: {
+  current: PhoneTab;
+  /** 설정 창이 떠 있으면 "설정" 탭이 켜진다 */
+  settingsOpen: boolean;
+  onPick: (tab: PhoneTab) => void;
+  /** 설정 탭: 닫혀 있으면 열고, 떠 있으면 닫는다 */
+  onSettings: () => void;
+}) {
   return (
     <nav className="phone-tabs" aria-label="화면">
       {(Object.keys(TAB_LABELS) as PhoneTabItem[]).map((tab) => (
         <button
           key={tab}
           type="button"
-          className={tab === current ? "on" : ""}
-          aria-current={tab === current}
-          onClick={() => (tab === "settings" ? runMenuCommand("open_settings") : onPick(tab))}
+          className={(settingsOpen ? tab === "settings" : tab === current) ? "on" : ""}
+          aria-current={settingsOpen ? tab === "settings" : tab === current}
+          onClick={() => (tab === "settings" ? onSettings() : onPick(tab))}
         >
           <Icon>{TAB_BAR_ICONS[tab]}</Icon>
           {TAB_LABELS[tab]}
@@ -285,9 +318,16 @@ export function PhoneMoreSheet({
     onClose();
     fn();
   };
+  const swipe = useSwipeToClose(onClose);
   return (
-    <div className="phone-sheet-backdrop" onClick={onClose}>
-      <div className="phone-sheet" role="dialog" aria-label="더보기" onClick={(e) => e.stopPropagation()}>
+    <div className="phone-sheet-backdrop" ref={swipe.backdropRef} onClick={onClose}>
+      <div
+        className="phone-sheet"
+        role="dialog"
+        aria-label="더보기"
+        ref={swipe.sheetRef}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="phone-sheet-grab" />
         <div className="phone-sheet-label">원고 보기 방식</div>
         <div className="phone-seg" role="radiogroup" aria-label="원고 보기 방식">
@@ -316,9 +356,105 @@ export function PhoneMoreSheet({
           <button type="button" onClick={pick(() => runMenuCommand("open"))}><SheetIcon>{SHEET_ICONS.open}</SheetIcon>프로젝트 열기</button>
           <button type="button" onClick={pick(() => runMenuCommand("save"))}><SheetIcon>{SHEET_ICONS.save}</SheetIcon>저장</button>
         </div>
+        <div className="phone-sheet-group">
+          <button type="button" onClick={pick(openPolicies)}><SheetIcon>{SHEET_ICONS.policies}</SheetIcon>이용약관 및 정책</button>
+        </div>
       </div>
     </div>
   );
+}
+
+/** 끌어내리면 닫히는 기준: 이만큼(px) 내리거나, 빠르게 휙 내리면 */
+const SWIPE_CLOSE_PX = 90;
+const SWIPE_CLOSE_SPEED = 0.6; // px/ms
+
+/**
+ * 아이폰 아래 시트를 손가락으로 쓸어내려 닫기.
+ * 시트 안 목록이 맨 위일 때만 끌리고(아니면 목록 스크롤), 기준을 넘기면 아래로 내려가며 닫힌다. 모자라면 제자리로.
+ */
+function useSwipeToClose(onClose: () => void) {
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const start = useRef<{ y: number; t: number; dragging: boolean } | null>(null);
+  const dy = useRef(0);
+
+  const setOffset = (y: number, animate: boolean) => {
+    const sheet = sheetRef.current;
+    const backdrop = backdropRef.current;
+    if (!sheet || !backdrop) return;
+    const ease = animate ? "transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1)" : "none";
+    sheet.style.transition = ease;
+    sheet.style.transform = y > 0 ? `translateY(${y}px)` : "";
+    const fade = Math.max(0, 1 - y / Math.max(1, sheet.offsetHeight));
+    backdrop.style.transition = animate ? "background-color 0.26s" : "none";
+    backdrop.style.backgroundColor = y > 0 ? `rgba(0, 0, 0, ${0.3 * fade})` : "";
+  };
+
+  const onTouchStart = (e: TouchEvent) => {
+    const sheet = sheetRef.current;
+    if (!sheet || e.touches.length !== 1) return;
+    start.current = { y: e.touches[0].clientY, t: performance.now(), dragging: false };
+    dy.current = 0;
+  };
+
+  const onTouchMove = (e: TouchEvent) => {
+    const s = start.current;
+    const sheet = sheetRef.current;
+    if (!s || !sheet) return;
+    const d = e.touches[0].clientY - s.y;
+    if (!s.dragging) {
+      // 목록이 맨 위이고 아래로 움직일 때만 시트를 끈다
+      if (d <= 4 || sheet.scrollTop > 0) {
+        if (d < -4 || sheet.scrollTop > 0) start.current = null;
+        return;
+      }
+      s.dragging = true;
+      s.y = e.touches[0].clientY;
+      s.t = performance.now();
+    }
+    if (e.cancelable) e.preventDefault();
+    dy.current = Math.max(0, e.touches[0].clientY - s.y);
+    setOffset(dy.current, false);
+  };
+
+  const onTouchEnd = () => {
+    const s = start.current;
+    start.current = null;
+    const sheet = sheetRef.current;
+    if (!s?.dragging || !sheet) return;
+    const speed = dy.current / Math.max(1, performance.now() - s.t);
+    if (dy.current > SWIPE_CLOSE_PX || (dy.current > 20 && speed > SWIPE_CLOSE_SPEED)) {
+      // 내려가는 모습은 여기서 그렸으니 닫을 때 한 번 더 내려가지 않게 (sheetMotion.ts)
+      backdropRef.current?.classList.add("no-leave-motion");
+      setOffset(sheet.offsetHeight + 40, true);
+      window.setTimeout(onClose, 240);
+    } else {
+      setOffset(0, true);
+    }
+  };
+
+  // 끄는 동안 목록이 튕기며 움직이지 않게 preventDefault를 쓸 수 있는(passive 아닌) 리스너로 단다
+  const handlers = useRef({ onTouchStart, onTouchMove, onTouchEnd });
+  handlers.current = { onTouchStart, onTouchMove, onTouchEnd };
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    const startH = (e: TouchEvent) => handlers.current.onTouchStart(e);
+    const moveH = (e: TouchEvent) => handlers.current.onTouchMove(e);
+    const endH = () => handlers.current.onTouchEnd();
+    sheet.addEventListener("touchstart", startH, { passive: true });
+    sheet.addEventListener("touchmove", moveH, { passive: false });
+    sheet.addEventListener("touchend", endH);
+    sheet.addEventListener("touchcancel", endH);
+    return () => {
+      sheet.removeEventListener("touchstart", startH);
+      sheet.removeEventListener("touchmove", moveH);
+      sheet.removeEventListener("touchend", endH);
+      sheet.removeEventListener("touchcancel", endH);
+    };
+  }, []);
+
+  return { sheetRef, backdropRef };
 }
 
 /** 화면 키보드 윗부분이 창 아래에서 얼마나 올라와 있는지 (키보드가 없으면 0) */

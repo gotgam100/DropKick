@@ -43,27 +43,8 @@ export function splitQuote(text: string, max: number = MAX_PART_CHARS): string[]
 
 /** 사용자가 적은 명대사가 한 바퀴에 나오는 횟수. 100개 속에 묻히지 않게 여러 번 넣는다 */
 export const CUSTOM_WEIGHT = 5;
-/** 나만의 명대사는 최대 두 줄, 한 줄에 100자까지 */
-export const MAX_CUSTOM_LINES = 2;
-export const MAX_CUSTOM_CHARS = 100;
-
-/** 입력창에 적은 글을 나만의 명대사 줄들로 바꾼다 (빈 줄은 뺀다) */
-export function customQuoteLines(text: string): string[] {
-  return text
-    .split("\n")
-    .map((l) => l.trim().slice(0, MAX_CUSTOM_CHARS))
-    .filter(Boolean)
-    .slice(0, MAX_CUSTOM_LINES);
-}
-
-/** 입력창 글을 두 줄, 줄마다 100자까지로 맞춘다 (적는 도중이라 빈 줄은 그대로 둔다) */
-export function limitCustomQuotes(text: string): string {
-  return text
-    .split("\n")
-    .slice(0, MAX_CUSTOM_LINES)
-    .map((l) => l.slice(0, MAX_CUSTOM_CHARS))
-    .join("\n");
-}
+export { MAX_CUSTOM_LINES, MAX_CUSTOM_CHARS, customQuoteLines, limitCustomQuotes } from "./customQuotes";
+import { customQuoteLines } from "./customQuotes";
 
 /** 기본 명대사에 나만의 명대사를 섞은 목록 */
 export function quotePool(customText: string, base: readonly Quote[] = QUOTES): Quote[] {

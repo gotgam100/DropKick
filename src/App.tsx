@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -74,7 +74,6 @@ import {
 } from "./split/paneTargets";
 import { countPlaces } from "./analysis/places";
 import { PaneHeader } from "./split/PaneHeader";
-import { FooterQuote } from "./footer/FooterQuote";
 import { SplitDivider } from "./split/SplitDivider";
 import { useElementWidth } from "./split/useElementWidth";
 import { ToolbarEditor } from "./toolbar/ToolbarEditor";
@@ -349,6 +348,12 @@ function FooterHints({ parts }: { parts: HintPart[] }) {
   );
 }
 
+
+/**
+ * 하단 명대사: 맥에서만. 명대사 목록은 한국영상자료원 전시에서 옮긴 것이라 아이폰·아이패드(앱스토어)판에는 넣지 않는다.
+ * iOS로 빌드하면(__IOS_BUILD__) 이 불러오기 자체가 빠져 목록이 앱에 들어가지 않고, 그 밖에는 맥에서만 불러온다.
+ */
+const FooterQuote = __IOS_BUILD__ ? null : lazy(() => import("./footer/FooterQuote").then((m) => ({ default: m.FooterQuote })));
 
 function App() {
   const editorRef = useRef<EditorHandle>(null);
@@ -1024,7 +1029,7 @@ function App() {
     if (profile) project.rename(profile.id, newName);
     if (result) {
       setNotice({
-        text: `"${oldName}" → "${newName}": 인물 줄 ${result.characterLines}곳${everywhere ? `, 씬헤딩·액션·대사 ${result.textHits}곳` : ""} 바꿈 (⌘Z로 되돌리기)`,
+        text: `"${oldName}" → "${newName}": 인물 줄 ${result.characterLines}곳${everywhere ? `, 씬헤딩·액션·대사 ${result.textHits}곳` : ""} 바꿈${IS_IPHONE ? "" : " (⌘Z로 되돌리기)"}`,
         key: Date.now(),
       });
     }
@@ -1061,7 +1066,7 @@ function App() {
     const { state, at } = project.saveStatus;
     if (state === "saving") return "저장 중…";
     if (state === "error") return "저장하지 못함";
-    if (!project.path) return "아직 저장 안 함 (⌘S)";
+    if (!project.path) return IS_IPHONE ? "아직 저장 안 함" : "아직 저장 안 함 (⌘S)";
     if (project.dirty) return "자동 저장 대기";
     if (at) return `저장됨 ${at.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`;
     return "저장됨";
@@ -1977,7 +1982,12 @@ function App() {
                       </span>
                     )}
                     <span className="writing-tip-keys">
-                      줄 끝에서 <kbd>⏎</kbd> {tip.enter} · <kbd>Tab</kbd> {tip.tab}
+                      줄 끝에서 <kbd>⏎</kbd> {tip.enter}
+                      {!IS_IPHONE && (
+                        <>
+                          {" "}· <kbd>Tab</kbd> {tip.tab}
+                        </>
+                      )}
                     </span>
                   </div>
                   <button type="button" onClick={() => setTip(null)}>
@@ -2024,7 +2034,11 @@ function App() {
       </div>
 
       <footer className="statusbar">
-        {settings.showFooterQuotes && <FooterQuote customQuotes={settings.customQuotes} />}
+        {FooterQuote && !IS_TOUCH_DEVICE && settings.showFooterQuotes && (
+          <Suspense fallback={null}>
+            <FooterQuote customQuotes={settings.customQuotes} />
+          </Suspense>
+        )}
         {isScript ? (
           <>
             <span className="status-style">{styleLabel(info.style)}</span>
@@ -2125,7 +2139,10 @@ function App() {
       {IS_IPHONE && keyboardInset === 0 && (
         <PhoneTabBar
           current={phoneList ? "list" : focusedShown.kind === "stats" ? "stats" : isStructure ? "structure" : "script"}
+          settingsOpen={settingsOpen}
+          onSettings={() => (settingsOpen ? setSettingsOpen(false) : handleOpenSettings())}
           onPick={(tab: PhoneTab) => {
+            setSettingsOpen(false);
             setPhoneList(tab === "list");
             if (tab === "script") openTarget({ kind: "script" });
             else if (tab === "stats") openTarget({ kind: "stats" });

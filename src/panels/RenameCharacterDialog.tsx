@@ -1,3 +1,4 @@
+import { IS_IPHONE } from "../platform";
 import { useEffect, useRef, useState } from "react";
 import { Group, Row, Switch } from "../settings/settingsUi";
 
@@ -41,7 +42,7 @@ export function RenameCharacterDialog({ name, preview, hasProfile, onApply, onCl
         }}
       >
         <h2>인물 이름 바꾸기</h2>
-        <p className="dialog-hint">원고 전체에서 "{name}"을(를) 새 이름으로 바꿉니다. 바꾼 뒤 ⌘Z로 한 번에 되돌릴 수 있습니다.</p>
+        <p className="dialog-hint">원고 전체에서 "{name}"을(를) 새 이름으로 바꿉니다. {IS_IPHONE ? "" : "바꾼 뒤 ⌘Z로 한 번에 되돌릴 수 있습니다."}</p>
         <div className="dialog-groups">
           <Group>
             <Row label="새 이름">

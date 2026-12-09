@@ -355,7 +355,7 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
                   <span className="guide-ko-title">{STYLE_LABELS.parenthetical}</span>
                   <kbd className="guide-kbd">{shortcutFor("parenthetical")}</kbd>
                 </div>
-                <p className="guide-card-desc">말투·감정·작은 행동. 대사 줄에서 Tab.</p>
+                <p className="guide-card-desc">{IS_IPHONE ? "말투·감정·작은 행동." : "말투·감정·작은 행동. 대사 줄에서 Tab."}</p>
               </div>
               <p className="guide-example-credit">
                 예시 스크립트

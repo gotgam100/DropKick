@@ -867,7 +867,7 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
         >
           {pinned && <div className="beat-head-pin">{renderHead(pinned.head, pinned.offset)}</div>}
           {validScenes.length === 0 && (
-            <p className="beat-list-hint">아직 원고에 씬헤딩(⌘1)이 없습니다. 씬을 쓰면 여기에 순서대로 늘어섭니다.</p>
+            <p className="beat-list-hint">아직 원고에 씬헤딩{IS_IPHONE ? "" : "(⌘1)"}이 없습니다. 씬을 쓰면 여기에 순서대로 늘어섭니다.</p>
           )}
           <div className="beat-list-inner" style={{ height: rows.height }}>
             {rows.groups.map((g) => (

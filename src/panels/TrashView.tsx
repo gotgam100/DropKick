@@ -1,3 +1,4 @@
+import { IS_TOUCH_DEVICE } from "../platform";
 import { useEffect, useState } from "react";
 import { ScriptPreview } from "../editor/ScriptPreview";
 import { scriptLinesOf } from "../fountain/fountain";
@@ -43,7 +44,7 @@ export function TrashView({
           {item.node.name}
         </span>
         <span className="muted">{when}에 버림 · 읽기 전용</span>
-        <span className="trash-view-hint">되살리려면 사이드바 휴지통에서 우클릭 → 되살리기</span>
+        <span className="trash-view-hint">{IS_TOUCH_DEVICE ? "되살리려면 목록의 휴지통에서 항목을 꾹 눌러 → 되살리기" : "되살리려면 사이드바 휴지통에서 우클릭 → 되살리기"}</span>
       </div>
       {revision ? (
         <div className="desk trash-view-desk">

@@ -1,3 +1,4 @@
+import { IS_IPHONE } from "../platform";
 /**
  * 왼쪽 사이드바 트리: 시나리오(펼치면 씬), 시놉시스, 인물, 메모 문서와 폴더.
  * 누르면 열기, 두 번 누르면 이름 바꾸기, 오른쪽 클릭 메뉴, 끌어서 옮기기, 찾기.
@@ -606,7 +607,7 @@ export function ProjectTree(props: Props) {
     if (shown.scenes.length === 0 && (!outline || sections.length === 0)) {
       return (
         <div className="tree-empty" style={{ paddingLeft: 12 + depth * 14 }}>
-          {query ? "찾는 씬이 없습니다" : "씬헤딩(⌘1)을 쓰면 씬이 나타납니다"}
+          {query ? "찾는 씬이 없습니다" : IS_IPHONE ? "씬헤딩을 쓰면 씬이 나타납니다" : "씬헤딩(⌘1)을 쓰면 씬이 나타납니다"}
         </div>
       );
     }
