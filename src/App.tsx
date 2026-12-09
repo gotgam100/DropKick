@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { fromFountain } from "./fountain/fountain";
 import { Editor, type EditorHandle, type EditorInfo } from "./editor/Editor";
+import { markdownLineHint, type HintPart } from "./editor/markdownHints";
 import { TextEditor, type TextEditorHandle } from "./editor/TextEditor";
 import { LINE_STYLES, STYLE_LABELS, shortcutFor, styleLabel } from "./editor/styles";
 import { markTipSeen, nextStylesFor, pendingTip, seenTips, type Tip } from "./editor/writingHints";
@@ -11,7 +12,7 @@ import { formatCombo, shortcutForEvent } from "./settings/appShortcuts";
 import { useProject } from "./project/useProject";
 import { findNode, findParent, folderNamed } from "./project/tree";
 import { visibleDocsFor, visibleTreeFor } from "./project/scripts";
-import { BLANK_SCRIPT_LINES, DOC_TYPE_LABELS, newId, type DocNode } from "./project/model";
+import { BLANK_SCRIPT_LINES, DOC_TYPE_LABELS, newId, type DocNode, type ProjectNode } from "./project/model";
 import { DEFAULT_PRESETS, isDefaultPreset, loadPresets, savePresets, type DocPreset } from "./project/presets";
 import {
   DEFAULT_SETTINGS,
@@ -24,7 +25,7 @@ import {
   saveSettings,
   type AppSettings,
 } from "./settings/settings";
-import { SettingsDialog } from "./settings/SettingsDialog";
+import { SettingsDialog, requestSettingsTab } from "./settings/SettingsDialog";
 import { AboutDialog } from "./settings/AboutDialog";
 import { ScreenplayGuideDialog, GUIDE_SEEN_KEY } from "./guide/ScreenplayGuideDialog";
 import { characterKey, sceneAtLine, type ScriptAnalysis } from "./analysis/analyze";
@@ -32,6 +33,7 @@ import { TrashView } from "./panels/TrashView";
 import { ProjectTree } from "./panels/ProjectTree";
 import { PresetEditorView } from "./panels/PresetEditorView";
 import { SfSymbolIcon } from "./panels/sfSymbols";
+import { cloudFolder, deviceFolder, isInFolder, projectPathLabel } from "./project/projectFolder";
 import { StructureBoardView } from "./structure/StructureBoardView";
 import { ScriptSettingsDialog } from "./titlepage/ScriptSettingsDialog";
 import { ImportQuestionDialog } from "./importer/ImportQuestionDialog";
@@ -76,12 +78,16 @@ import { FooterQuote } from "./footer/FooterQuote";
 import { SplitDivider } from "./split/SplitDivider";
 import { useElementWidth } from "./split/useElementWidth";
 import { ToolbarEditor } from "./toolbar/ToolbarEditor";
+import { ToolbarOverflowMenu } from "./toolbar/ToolbarOverflowMenu";
+import { ProjectFilesDialog } from "./mobile/ProjectFilesDialog";
 import { ZoomPopover } from "./toolbar/ZoomPopover";
-import { loadToolbar, normalizeToolbar, saveToolbar, visibleTools, type ToolEntry, type ToolId } from "./toolbar/toolbarTools";
+import { hiddenToolsOf, loadToolbar, normalizeToolbar, saveToolbar, visibleTools, type ToolEntry, type ToolId } from "./toolbar/toolbarTools";
 import { DEVICE, IS_IPHONE, IS_TOUCH_DEVICE, floatingSidebarFor, readPhoneScriptView, writePhoneScriptView, type PhoneScriptView } from "./platform";
 import {
   FileMenuButton,
+  SettingsButton,
   PhoneElementBar,
+  ScriptSelectionBar,
   PhoneMoreSheet,
   PhoneTabBar,
   PhoneTopBar,
@@ -157,7 +163,7 @@ function SidebarFrame({ floating, children }: { floating: boolean; children: Rea
 function ToolbarIcon({
   kind,
 }: {
-  kind: "settings" | "focus" | "guide" | "split" | "stats" | "sidebar" | "template" | "pdf" | "structure" | "zoom" | "more";
+  kind: "settings" | "focus" | "guide" | "split" | "stats" | "sidebar" | "template" | "pdf" | "structure" | "zoom" | "more" | "more-h";
 }) {
   return (
     <svg
@@ -222,6 +228,13 @@ function ToolbarIcon({
           <path d="M10.3 10.3 14 14M5 7h4M7 5v4" />
         </>
       )}
+      {kind === "more-h" && (
+        <>
+          <circle cx="3.2" cy="8" r="0.9" fill="currentColor" stroke="none" />
+          <circle cx="8" cy="8" r="0.9" fill="currentColor" stroke="none" />
+          <circle cx="12.8" cy="8" r="0.9" fill="currentColor" stroke="none" />
+        </>
+      )}
       {kind === "more" && (
         <>
           <circle cx="8" cy="3.2" r="0.9" fill="currentColor" stroke="none" />
@@ -240,6 +253,102 @@ function ToolbarIcon({
     </svg>
   );
 }
+
+
+/** 푸터 왼쪽 도움말 한 줄: 키(기호)는 네모 안에, 설명은 옆에 (원고의 "⏎ 액션 · Tab 인물"과 같은 모양) */
+/**
+ * 헤더의 프로젝트 이름: 누르면 저장된 폴더를 열고, 맥은 마우스를 올리면·아이패드는 꾹 누르면
+ * 프로젝트 경로 말풍선이 뜬다. (아이패드는 꾹 누른 뒤 손을 떼도 폴더를 열지 않는다)
+ */
+function PathCrumb({ label, path, onOpen }: { label: string; path: string; onOpen: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [tip, setTip] = useState<{ left: number; top: number } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const longPressed = useRef(false);
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r) setTip({ left: r.left, top: r.bottom + 6 });
+  };
+  const hide = () => {
+    window.clearTimeout(timer.current);
+    setTip(null);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!tip || !IS_TOUCH_DEVICE) return;
+    // 아이패드: 3초 뒤나 다른 곳을 누르면 닫힘
+    const t = window.setTimeout(() => setTip(null), 3000);
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setTip(null);
+    };
+    document.addEventListener("pointerdown", close, true);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("pointerdown", close, true);
+    };
+  }, [tip]);
+  const openHint = IS_TOUCH_DEVICE ? "누르면 파일 앱에서 열기" : "누르면 Finder에서 열기";
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className="titlebar-crumb"
+        aria-label={`${label} (${path}) ${openHint}`}
+        onMouseEnter={IS_TOUCH_DEVICE ? undefined : () => {
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(show, 350);
+        }}
+        onMouseLeave={IS_TOUCH_DEVICE ? undefined : hide}
+        onPointerDown={IS_TOUCH_DEVICE ? () => {
+          longPressed.current = false;
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => {
+            longPressed.current = true;
+            show();
+          }, 450);
+        } : undefined}
+        onPointerUp={IS_TOUCH_DEVICE ? () => window.clearTimeout(timer.current) : undefined}
+        onPointerCancel={IS_TOUCH_DEVICE ? () => window.clearTimeout(timer.current) : undefined}
+        onContextMenu={IS_TOUCH_DEVICE ? (e) => e.preventDefault() : undefined}
+        onClick={() => {
+          if (longPressed.current) {
+            longPressed.current = false;
+            return;
+          }
+          hide();
+          onOpen();
+        }}
+      >
+        {label}
+      </button>
+      {tip && (
+        <div className="path-tip" role="tooltip" style={{ left: tip.left, top: tip.top }}>
+          <div className="path-tip-path">{path}</div>
+          <div className="path-tip-hint">{openHint}</div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function FooterHints({ parts }: { parts: HintPart[] }) {
+  if (parts.length === 0) return null; // 설정 → 화면 "요소 도움말"을 끄면 숨김
+  return (
+    <>
+      <span className="status-divider" aria-hidden="true" />
+      <span className="status-next status-hints">
+        {parts.map((part, i) => (
+          <span key={i} className="status-hint">
+            {part.key && <kbd>{part.key}</kbd>}
+            {part.text}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
 
 function App() {
   const editorRef = useRef<EditorHandle>(null);
@@ -297,6 +406,7 @@ function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutShake, setAboutShake] = useState(false);
   const [guideOpen, setGuideOpen] = useState(() => {
     return localStorage.getItem(GUIDE_SEEN_KEY) !== "true";
   });
@@ -407,7 +517,15 @@ function App() {
   useEffect(() => {
     if (!tip) return;
     const timer = window.setTimeout(() => setTip(null), 12000);
-    return () => window.clearTimeout(timer);
+    // 알림 밖 아무 곳이나 누르면 닫는다 (알림 안의 "알겠어요"는 그 버튼이 닫는다)
+    const closeOutside = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest(".writing-tip")) setTip(null);
+    };
+    document.addEventListener("pointerdown", closeOutside, true);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerdown", closeOutside, true);
+    };
   }, [tip]);
   const isStructure = focusedDocNode?.type === "structure";
   const openRevision = focusedRevision;
@@ -930,6 +1048,15 @@ function App() {
     return () => clearTimeout(timer);
   }, [treeUndo, dismissTreeUndo]);
 
+  // 푸터 저장 상태 옆 구름: iCloud Drive › DropKick에 있는 프로젝트면 초록, 아니면 회색에 빗금
+  const [cloudDir, setCloudDir] = useState("");
+  const [deviceDir, setDeviceDir] = useState("");
+  useEffect(() => {
+    void cloudFolder().then(setCloudDir);
+    if (IS_TOUCH_DEVICE) void deviceFolder().then(setDeviceDir).catch(() => {});
+  }, [project.path]);
+  const inCloud = isInFolder(project.path, cloudDir);
+
   const saveLabel = (() => {
     const { state, at } = project.saveStatus;
     if (state === "saving") return "저장 중…";
@@ -956,6 +1083,9 @@ function App() {
     [analysis.pages, analysis.runtimeMinutes, project.docTexts, visibleTree],
   );
 
+  // 일반 문서 푸터 도움말: 커서가 있는 줄
+  const [docLine, setDocLine] = useState("");
+  const docHint = useMemo(() => markdownLineHint(docLine), [docLine]);
   const docChars = useMemo(() => project.activeText.replace(/\s/g, "").length, [project.activeText]);
 
   const updatePresets = useCallback((next: DocPreset[]) => {
@@ -1035,6 +1165,32 @@ function App() {
   const [zoomPopAt, setZoomPopAt] = useState<{ center: number; top: number } | null>(null);
   const closeZoomPop = useCallback(() => setZoomPopAt(null), []);
 
+  // 창이 좁아 가려진 도구: 도구 칸(.toolbar-right)은 줄바꿈 + overflow hidden이라 첫 줄 아래로 밀려난 버튼을 잰다.
+  // 가려진 도구가 있으면 끝의 ⋮가 ⋯로 바뀌고, 누르면 가려진 도구 메뉴가 뜬다 (버튼 폭은 그대로라 배치가 흔들리지 않는다)
+  const toolbarRightRef = useRef<HTMLDivElement>(null);
+  const [hiddenTools, setHiddenTools] = useState<ToolId[]>([]);
+  const [overflowAt, setOverflowAt] = useState<{ right: number; top: number } | null>(null);
+  const closeOverflow = useCallback(() => setOverflowAt(null), []);
+  const shownToolIds = visibleTools(toolbarTools).join(",");
+  useLayoutEffect(() => {
+    const box = toolbarRightRef.current;
+    if (!box) return;
+    const measure = () => {
+      const more = box.querySelector<HTMLElement>(".toolbar-more-button");
+      const tops = new Map<ToolId, number>();
+      box.querySelectorAll<HTMLElement>("[data-tool]").forEach((el) => tops.set(el.dataset.tool as ToolId, el.offsetTop));
+      const next = hiddenToolsOf(shownToolIds ? (shownToolIds.split(",") as ToolId[]) : [], tops, more?.offsetTop ?? 0);
+      setHiddenTools((prev) => (prev.join(",") === next.join(",") ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [shownToolIds]);
+  useEffect(() => {
+    if (hiddenTools.length === 0) setOverflowAt(null);
+  }, [hiddenTools.length]);
+
   // 3막 구조 버튼: 누르면 3막 구조를 열고, 3막 구조가 보일 때 다시 누르면 가장 마지막에 보던 다른 화면으로 돌아간다.
   // (사이드바로 3막 구조를 열었을 때도 같게, 3막 구조·양식 편집이 아닌 화면을 늘 기억해 둔다)
   const lastNonStructureRef = useRef<PaneTarget>({ kind: "script" });
@@ -1090,6 +1246,7 @@ function App() {
       key={id}
       type="button"
       className={active ? "style-button icon-button active" : "style-button icon-button"}
+      data-tool={id}
       aria-pressed={active}
       aria-label={label}
       title={title}
@@ -1099,6 +1256,30 @@ function App() {
       <ToolbarIcon kind={id} />
     </button>
   );
+  /** ⋯ 메뉴에서 가려진 도구를 눌렀을 때 (도구 막대 버튼과 같은 일). 화면 비율 칸은 ⋯ 아래에 연다 */
+  const runHiddenTool = (id: ToolId) => {
+    const anchor = overflowAt;
+    setOverflowAt(null);
+    switch (id) {
+      case "split":
+        return toggleSplit();
+      case "stats":
+        return toggleStats();
+      case "pdf":
+        return setExportFormat("pdf");
+      case "structure":
+        return toggleStructure();
+      case "settings":
+        return setEditingTitlePage(true);
+      case "focus":
+        return toggleFocus();
+      case "zoom":
+        if (anchor) setZoomPopAt({ center: anchor.right - 16, top: anchor.top });
+        return;
+    }
+  };
+  const toolActive = (id: ToolId) =>
+    id === "split" ? split : id === "stats" ? showStats : id === "structure" ? isStructure : false;
   const renderTool = (id: ToolId) => {
     switch (id) {
       case "split":
@@ -1127,6 +1308,7 @@ function App() {
             key={id}
             type="button"
             className={zoomPopAt ? "style-button icon-button toolbar-zoom-button active" : "style-button icon-button toolbar-zoom-button"}
+            data-tool={id}
             aria-label="화면 비율"
             aria-expanded={Boolean(zoomPopAt)}
             title={`화면 비율 ${zoomOf(focusedIndex)}% (⌘+ / ⌘-, ⌘0 기본 크기)`}
@@ -1143,25 +1325,86 @@ function App() {
     }
   };
 
-  // 상단 헤더 왼쪽 경로 표시: "프로젝트 이름 - 선택한 폴더 - 문서 이름"
-  const headerPathLabel = useMemo(() => {
+  // 상단 헤더 왼쪽 경로 표시: "프로젝트 이름 - 선택한 폴더 - 문서 이름". 칸마다 누르면 그리로 간다.
+  type HeaderCrumb = { label: string; title?: string; path?: string; go?: () => void };
+  const openTreeNode = useCallback(
+    (node: ProjectNode) => {
+      setPresetModal(null);
+      if (node.type === "script") {
+        if (node.id !== project.mainScriptId) openDoc(node.id);
+        openTarget({ kind: "script" });
+      } else if (node.type !== "folder" && node.type !== "divider") {
+        openTarget(docTarget(node.id));
+      }
+    },
+    [docTarget, openDoc, openTarget, project.mainScriptId, setPresetModal],
+  );
+  /** 폴더 안 맨 위 문서·스크립트 (안쪽 폴더까지, 구분선·다른 스크립트 전용은 건너뜀) */
+  const firstOpenableIn = useCallback(
+    (nodes: ProjectNode[]): ProjectNode | null => {
+      for (const node of nodes) {
+        if (node.type === "divider") continue;
+        if (node.scriptId && node.scriptId !== project.mainScriptId) continue;
+        if (node.type === "folder") {
+          const inner = firstOpenableIn(node.children);
+          if (inner) return inner;
+          continue;
+        }
+        return node;
+      }
+      return null;
+    },
+    [project.mainScriptId],
+  );
+  const headerCrumbs = useMemo((): HeaderCrumb[] => {
+    const projectCrumb: HeaderCrumb = project.path
+      ? {
+          label: project.title,
+          // 말풍선에 경로를 보여 주므로 기본 title 대신 path
+          path: projectPathLabel(project.path, cloudDir, deviceDir, "나의 iPad"),
+          go: () => {
+            invoke("reveal_in_finder", { path: project.path }).catch((e) =>
+              setNotice({ text: String(e), key: Date.now() }),
+            );
+          },
+        }
+      : { label: project.title, title: "아직 저장하지 않았습니다" };
     if (presetModal && focusedShown.kind === "preset") {
-      return `${project.title} - 양식 - ${presetModal.initial ? presetModal.initial.name : "새 양식 만들기"}`;
+      return [projectCrumb, { label: "양식" }, { label: presetModal.initial ? presetModal.initial.name : "새 양식 만들기" }];
     }
-    if (openRevision) {
-      return `${project.title} - 수정고 - ${openRevision.name}`;
-    }
-    if (focusedShown.kind === "stats") return `${project.title} - 통계`;
-    const folders: string[] = [];
+    if (openRevision) return [projectCrumb, { label: "수정고" }, { label: openRevision.name }];
+    if (focusedShown.kind === "stats") return [projectCrumb, { label: "통계" }];
+    const folders: HeaderCrumb[] = [];
     let curId: string | null = project.activeDoc.id;
     while (curId) {
       const parent = findParent(project.tree, curId);
       if (!parent) break;
-      folders.unshift(parent.name);
+      const first = firstOpenableIn(parent.children);
+      folders.unshift({
+        label: parent.name,
+        title: first ? `폴더 맨 위 "${first.name}" 열기` : undefined,
+        go: first ? () => openTreeNode(first) : undefined,
+      });
       curId = parent.id;
     }
-    return [project.title, ...folders, project.activeDoc.name].join(" - ");
-  }, [focusedShown.kind, openRevision, presetModal, project.activeDoc.id, project.activeDoc.name, project.title, project.tree]);
+    const active = findNode(project.tree, project.activeDoc.id);
+    return [
+      projectCrumb,
+      ...folders,
+      { label: project.activeDoc.name, title: `"${project.activeDoc.name}" 열기`, go: active ? () => openTreeNode(active) : undefined },
+    ];
+  }, [
+    firstOpenableIn,
+    focusedShown.kind,
+    openRevision,
+    openTreeNode,
+    presetModal,
+    project.activeDoc.id,
+    project.activeDoc.name,
+    project.path,
+    project.title,
+    project.tree,
+  ]);
 
   const handleFullResetApp = useCallback(async () => {
     const ok = await project.resetToInitialState();
@@ -1386,7 +1629,16 @@ function App() {
           </div>
         )}
         <article className="text-page" style={docZoomStyle(index)}>
-          <TextEditor ref={textRefs[index]} docId={doc.id} text={text} onChange={project.setDocText} showSymbols={markdownOn} />
+          <TextEditor
+            ref={textRefs[index]}
+            docId={doc.id}
+            text={text}
+            onChange={project.setDocText}
+            showSymbols={markdownOn}
+            onLine={(line) => {
+              if (paneRef.current.focus === index || !paneRef.current.split) setDocLine(line);
+            }}
+          />
         </article>
       </main>
     );
@@ -1394,19 +1646,37 @@ function App() {
 
   return (
     <div
-      className={`app${focusMode ? " focus-mode" : ""}${!settings.showSceneNumbers ? " hide-scene-numbers" : ""}${project.scriptSettings?.sceneNumbers !== "both" ? " scene-numbers-left" : ""}${!settings.highlightCurrentLine ? " hide-current-line" : ""}${!settings.showWritingHints ? " hide-writing-hints" : ""}${IS_IPHONE ? (phoneView === "fit" ? " phone-fit" : " phone-paper") : ""}${IS_IPHONE && phoneList ? " phone-list" : ""}${IS_IPHONE && keyboardInset > 0 ? " phone-keyboard" : ""}`}
+      className={`app${focusMode ? " focus-mode" : ""}${!settings.showSceneNumbers ? " hide-scene-numbers" : ""}${project.scriptSettings?.sceneNumbers !== "both" ? " scene-numbers-left" : ""}${!settings.highlightCurrentLine ? " hide-current-line" : ""}${!settings.showWritingHints ? " hide-writing-hints" : ""}${IS_IPHONE ? (phoneView === "fit" ? " phone-fit" : " phone-paper") : ""}${IS_IPHONE && phoneList ? " phone-list" : ""}${IS_IPHONE && keyboardInset > 0 ? " phone-keyboard" : ""}${tip && settings.showWritingHints ? " tip-open" : ""}`}
       style={IS_IPHONE && keyboardInset > 0 ? { height: `calc(100% - ${keyboardInset}px)` } : undefined}
     >
       <header className="titlebar" data-tauri-drag-region>
-        <span className="titlebar-path" title={project.path ?? "아직 저장하지 않았습니다"}>
-          {headerPathLabel}
-        </span>
+        <nav className="titlebar-path" aria-label="지금 보는 위치">
+          {headerCrumbs.map((crumb, i) => (
+            <Fragment key={i}>
+              {i > 0 && <span className="titlebar-sep">/</span>}
+              {crumb.path && crumb.go ? (
+                <PathCrumb label={crumb.label} path={crumb.path} onOpen={crumb.go} />
+              ) : crumb.go ? (
+                <button type="button" className="titlebar-crumb" title={crumb.title} onClick={crumb.go}>
+                  {crumb.label}
+                </button>
+              ) : (
+                <span className="titlebar-crumb plain" title={crumb.title}>
+                  {crumb.label}
+                </span>
+              )}
+            </Fragment>
+          ))}
+        </nav>
         {project.dirty && <span className="doc-dirty">수정됨</span>}
         <button
           type="button"
           className="app-name"
           title="DropKick 정보"
-          onClick={() => setAboutOpen(true)}
+          onClick={() => {
+            setAboutShake(true);
+            setAboutOpen(true);
+          }}
         >
           DropKick!
         </button>
@@ -1432,6 +1702,7 @@ function App() {
             <ToolbarIcon kind="sidebar" />
           </button>
           {/* 아이패드: 메뉴 막대가 없어서 파일·내보내기·설정을 여기에 모은다 */}
+          {IS_TOUCH_DEVICE && <SettingsButton />}
           {IS_TOUCH_DEVICE && <FileMenuButton />}
           <button
             type="button"
@@ -1501,27 +1772,47 @@ function App() {
           )}
         </div>
 
-        <div className="toolbar-right">
+        <div className="toolbar-right" ref={toolbarRightRef}>
           {/* 고른 도구만 고른 순서로, 끝에 ⋮ (도구 막대 편집, src/toolbar/toolbarTools.ts).
               칸이 오른쪽부터 채우는 row-reverse라 ⋮를 먼저, 도구는 거꾸로 넣는다 (App.css .toolbar-right) */}
           <button
             type="button"
-            className={toolbarEditorAt ? "style-button icon-button toolbar-more-button active" : "style-button icon-button toolbar-more-button"}
-            aria-label="도구 막대 편집"
-            aria-expanded={Boolean(toolbarEditorAt)}
-            title="도구 막대 편집"
+            className={
+              toolbarEditorAt || overflowAt ? "style-button icon-button toolbar-more-button active" : "style-button icon-button toolbar-more-button"
+            }
+            aria-label={hiddenTools.length > 0 ? "가려진 도구" : "도구 막대 편집"}
+            aria-expanded={Boolean(toolbarEditorAt || overflowAt)}
+            title={hiddenTools.length > 0 ? `가려진 도구 ${hiddenTools.length}개 · 도구 막대 편집` : "도구 막대 편집"}
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               if (toolbarEditorAt) return setToolbarEditorAt(null);
+              if (overflowAt) return setOverflowAt(null);
               const rect = e.currentTarget.getBoundingClientRect();
-              setToolbarEditorAt({ right: rect.right, top: rect.bottom + 6 });
+              const at = { right: rect.right, top: rect.bottom + 6 };
+              if (hiddenTools.length > 0) setOverflowAt(at);
+              else setToolbarEditorAt(at);
             }}
           >
-            <ToolbarIcon kind="more" />
+            <ToolbarIcon kind={hiddenTools.length > 0 ? "more-h" : "more"} />
           </button>
           {visibleTools(toolbarTools).map(renderTool).reverse()}
         </div>
         </div>
+        {overflowAt && hiddenTools.length > 0 && (
+          <ToolbarOverflowMenu
+            tools={hiddenTools}
+            activeOf={toolActive}
+            anchor={overflowAt}
+            icon={(id) => <ToolbarIcon kind={id} />}
+            onPick={runHiddenTool}
+            onEdit={() => {
+              const at = overflowAt;
+              setOverflowAt(null);
+              setToolbarEditorAt(at);
+            }}
+            onClose={closeOverflow}
+          />
+        )}
         {toolbarEditorAt && (
           <ToolbarEditor
             entries={toolbarTools}
@@ -1766,8 +2057,18 @@ function App() {
           </>
         ) : focusedDocNode ? (
           <>
-            <span className="status-style">{DOC_TYPE_LABELS[focusedDocNode.type]}</span>
-            <span className="status-scene">{focusedDocNode.name}</span>
+            {focusedDocNode.type === "structure" ? (
+              <>
+                <span className="status-style">3막 구조</span>
+              </>
+            ) : (
+              <>
+                <span className="status-style" title={DOC_TYPE_LABELS[focusedDocNode.type]}>
+                  {docHint.label}
+                </span>
+                <FooterHints parts={settings.showWritingHints ? docHint.parts : []} />
+              </>
+            )}
             <span className="status-spacer" />
             {/* 3막 구조(.beats)는 파일이 데이터(JSON)라 글자 수가 뜻이 없어서 숨긴다 */}
             {focusedDocNode.type !== "structure" && <span>공백 제외 {numberFormat.format(docChars)}자</span>}
@@ -1798,6 +2099,27 @@ function App() {
         <span className={`status-save status-save-${project.saveStatus.state}`} title="저장된 프로젝트는 입력을 멈추면 자동으로 저장됩니다.">
           {saveLabel}
         </span>
+        <button
+          type="button"
+          className={`status-cloud${inCloud ? " on" : " off"}`}
+          onClick={() => {
+            requestSettingsTab("backup");
+            handleOpenSettings();
+          }}
+          title={
+            inCloud
+              ? "iCloud에 연결된 프로젝트예요. 맥북·아이패드·아이폰에서 함께 열 수 있어요."
+              : cloudDir
+                ? "iCloud에 없는 프로젝트예요. iCloud › DropKick에 저장하면 다른 기기에서도 열 수 있어요."
+                : "iCloud Drive를 쓸 수 없어요."
+          }
+          aria-label={inCloud ? "iCloud 연결됨" : "iCloud 연결 안 됨"}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+            <path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5Z" />
+            {!inCloud && <path d="M4 4l16 16" />}
+          </svg>
+        </button>
       </footer>
 
       {IS_IPHONE && keyboardInset === 0 && (
@@ -1814,12 +2136,18 @@ function App() {
       {IS_IPHONE && isScript && !phoneList && editingText && keyboardInset > 0 && (
         <PhoneElementBar current={info.style} onPick={(style) => editorRef.current?.setStyle(style)} />
       )}
+      {IS_TOUCH_DEVICE && isScript && <ScriptSelectionBar />}
+      {IS_TOUCH_DEVICE && <ProjectFilesDialog />}
       {IS_IPHONE && phoneMoreOpen && (
         <PhoneMoreSheet
           view={phoneView}
           onViewChange={setPhoneView}
           onClose={() => setPhoneMoreOpen(false)}
           onScriptSettings={() => setEditingTitlePage(true)}
+          onStats={() => {
+            setPhoneList(false);
+            openTarget({ kind: "stats" });
+          }}
           onNewRevision={() => setNewRevisionOpen(true)}
           onGuide={handleOpenGuide}
         />
@@ -2062,7 +2390,15 @@ function App() {
         />
       )}
 
-      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
+      {aboutOpen && (
+        <AboutDialog
+          shake={aboutShake}
+          onClose={() => {
+            setAboutOpen(false);
+            setAboutShake(false);
+          }}
+        />
+      )}
 
       {guideOpen && (
         <ScreenplayGuideDialog

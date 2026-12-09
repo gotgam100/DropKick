@@ -1,13 +1,15 @@
 /**
  * 아이패드·아이폰 전용 화면 부품. 맥에서는 쓰지 않는다 (맥은 메뉴 막대가 있다).
  *
- * - FileMenuButton: 아이패드 도구 막대 왼쪽 톱니 버튼 (새 프로젝트·열기·저장·가져오기·PDF·Word·설정)
+ * - SettingsButton / FileMenuButton: 아이패드 도구 막대 왼쪽 톱니(설정 창) · 열린 폴더(새 프로젝트·열기·저장·가져오기·PDF·Word·정보)
  * - PhoneTopBar / PhoneTabBar / PhoneMoreSheet / PhoneElementBar: 아이폰 한 화면 배치
  *
  * 메뉴 명령은 맥 메뉴와 같은 "menu" 이벤트로 보내서, 처리하는 코드(useProject.ts, App.tsx)를 그대로 쓴다.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { emit } from "@tauri-apps/api/event";
+import { EditorView } from "@codemirror/view";
+import { formatAvailability } from "../editor/scriptView";
 import { isTauri } from "@tauri-apps/api/core";
 import { LINE_STYLES, STYLE_LABELS, type LineStyle } from "../editor/styles";
 import type { PhoneScriptView } from "../platform";
@@ -32,10 +34,29 @@ const FILE_MENU: MenuItem[] = [
   { id: "export_pdf", label: "PDF 내보내기…" },
   { id: "export_docx", label: "Word 내보내기…" },
   "divider",
-  { id: "open_settings", label: "설정…" },
   { id: "about_dropkick", label: "DropKick 정보" },
 ];
 
+/** 아이패드 톱니: 설정 창만 바로 연다 */
+export function SettingsButton() {
+  return (
+    <button
+      type="button"
+      className="style-button icon-button"
+      title="설정"
+      aria-label="설정"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => runMenuCommand("open_settings")}
+    >
+      <svg className="toolbar-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12.39 6.64 L14.31 6.92 L14.31 9.08 L12.39 9.36 L12.07 10.15 L13.23 11.69 L11.69 13.23 L10.15 12.07 L9.36 12.39 L9.08 14.31 L6.92 14.31 L6.64 12.39 L5.85 12.07 L4.31 13.23 L2.77 11.69 L3.93 10.15 L3.61 9.36 L1.69 9.08 L1.69 6.92 L3.61 6.64 L3.93 5.85 L2.77 4.31 L4.31 2.77 L5.85 3.93 L6.64 3.61 L6.92 1.69 L9.08 1.69 L9.36 3.61 L10.15 3.93 L11.69 2.77 L13.23 4.31 L12.07 5.85Z" />
+        <circle cx="8" cy="8" r="2" />
+      </svg>
+    </button>
+  );
+}
+
+/** 아이패드 열린 폴더: 파일 메뉴 (새 프로젝트·열기·저장·가져오기·내보내기·정보) */
 export function FileMenuButton() {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   return (
@@ -43,8 +64,8 @@ export function FileMenuButton() {
       <button
         type="button"
         className={`style-button icon-button${at ? " active" : ""}`}
-        title="파일·설정"
-        aria-label="파일·설정"
+        title="파일"
+        aria-label="파일"
         aria-expanded={Boolean(at)}
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
@@ -53,9 +74,9 @@ export function FileMenuButton() {
           setAt({ x: rect.left, y: rect.bottom + 6 });
         }}
       >
-        <svg className="toolbar-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12.39 6.64 L14.31 6.92 L14.31 9.08 L12.39 9.36 L12.07 10.15 L13.23 11.69 L11.69 13.23 L10.15 12.07 L9.36 12.39 L9.08 14.31 L6.92 14.31 L6.64 12.39 L5.85 12.07 L4.31 13.23 L2.77 11.69 L3.93 10.15 L3.61 9.36 L1.69 9.08 L1.69 6.92 L3.61 6.64 L3.93 5.85 L2.77 4.31 L4.31 2.77 L5.85 3.93 L6.64 3.61 L6.92 1.69 L9.08 1.69 L9.36 3.61 L10.15 3.93 L11.69 2.77 L13.23 4.31 L12.07 5.85Z" />
-          <circle cx="8" cy="8" r="2" />
+        <svg className="toolbar-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+          <path d="M1.8 12.6V3.9a1 1 0 0 1 1-1h3.1l1.4 1.5h4.9a1 1 0 0 1 1 1v1.4" />
+          <path d="M1.8 12.6 3.6 7.4a1 1 0 0 1 .95-.7h9.6a.7.7 0 0 1 .66.93l-1.6 4.5a.7.7 0 0 1-.66.47H1.8Z" />
         </svg>
       </button>
       {at && (
@@ -89,7 +110,7 @@ export function FileMenuButton() {
 
 export type PhoneTab = "script" | "list" | "structure" | "stats";
 
-const TAB_ICONS: Record<PhoneTab, ReactNode> = {
+const TAB_ICONS: Record<Exclude<PhoneTab, "stats">, ReactNode> = {
   script: (
     <>
       <path d="M6 3h8l4 4v14H6z" />
@@ -110,10 +131,76 @@ const TAB_ICONS: Record<PhoneTab, ReactNode> = {
       <path d="M9 4.5v15M15 4.5v15" />
     </>
   ),
-  stats: <path d="M5 19V11M10 19V6M15 19v-9M20 19H4" />,
 };
 
-const TAB_LABELS: Record<PhoneTab, string> = { script: "원고", list: "목록", structure: "3막 구조", stats: "통계" };
+const GEAR = (
+  <>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" />
+    <circle cx="12" cy="12" r="6.6" />
+  </>
+);
+
+/** 아래 탭 막대: 통계는 더보기(⋯) 안으로 옮기고 그 자리에 설정 */
+type PhoneTabItem = Exclude<PhoneTab, "stats"> | "settings";
+const TAB_LABELS: Record<PhoneTabItem, string> = { script: "원고", list: "목록", structure: "3막 구조", settings: "설정" };
+const TAB_BAR_ICONS: Record<PhoneTabItem, ReactNode> = { ...TAB_ICONS, settings: GEAR };
+
+/** 더보기 시트 줄 앞 기호 (20px) */
+const SHEET_ICONS = {
+  pdf: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5" />
+    </>
+  ),
+  word: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M8.5 12l1.2 5 1.3-3.5 1.3 3.5 1.2-5" />
+    </>
+  ),
+  revision: (
+    <>
+      <rect x="3.5" y="4" width="17" height="5" rx="1.2" />
+      <path d="M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4" />
+    </>
+  ),
+  scriptSettings: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M9 12.5h6M9 16h4" />
+    </>
+  ),
+  stats: <path d="M5 19V11M10 19V6M15 19v-9M20 19H4" />,
+  guide: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 16.8v.1" />
+    </>
+  ),
+  newProject: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M12 11v6M9 14h6" />
+    </>
+  ),
+  open: <path d="M3.5 7.5V18a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9.5A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7v.5Z" />,
+  save: (
+    <>
+      <path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z" />
+      <path d="M8 4v5h7V4M8 20v-6h8v6" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>;
+
+function SheetIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg className="phone-sheet-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -126,9 +213,15 @@ function Icon({ children }: { children: ReactNode }) {
 export function PhoneTabBar({ current, onPick }: { current: PhoneTab; onPick: (tab: PhoneTab) => void }) {
   return (
     <nav className="phone-tabs" aria-label="화면">
-      {(Object.keys(TAB_LABELS) as PhoneTab[]).map((tab) => (
-        <button key={tab} type="button" className={tab === current ? "on" : ""} aria-current={tab === current} onClick={() => onPick(tab)}>
-          <Icon>{TAB_ICONS[tab]}</Icon>
+      {(Object.keys(TAB_LABELS) as PhoneTabItem[]).map((tab) => (
+        <button
+          key={tab}
+          type="button"
+          className={tab === current ? "on" : ""}
+          aria-current={tab === current}
+          onClick={() => (tab === "settings" ? runMenuCommand("open_settings") : onPick(tab))}
+        >
+          <Icon>{TAB_BAR_ICONS[tab]}</Icon>
           {TAB_LABELS[tab]}
         </button>
       ))}
@@ -176,6 +269,7 @@ export function PhoneMoreSheet({
   onViewChange,
   onClose,
   onScriptSettings,
+  onStats,
   onNewRevision,
   onGuide,
 }: {
@@ -183,6 +277,7 @@ export function PhoneMoreSheet({
   onViewChange: (view: PhoneScriptView) => void;
   onClose: () => void;
   onScriptSettings: () => void;
+  onStats: () => void;
   onNewRevision: () => void;
   onGuide: () => void;
 }) {
@@ -207,19 +302,19 @@ export function PhoneMoreSheet({
           {view === "fit" ? "폰 폭에 맞춰 줄을 바꿔 크게 보여요. 줄바꿈은 PDF와 다를 수 있어요." : "PDF와 똑같은 쪽 모양으로 보여요. 글씨는 작아요."}
         </p>
         <div className="phone-sheet-group">
-          <button type="button" onClick={pick(() => runMenuCommand("export_pdf"))}>PDF로 내보내기</button>
-          <button type="button" onClick={pick(() => runMenuCommand("export_docx"))}>Word로 내보내기</button>
+          <button type="button" onClick={pick(() => runMenuCommand("export_pdf"))}><SheetIcon>{SHEET_ICONS.pdf}</SheetIcon>PDF로 내보내기</button>
+          <button type="button" onClick={pick(() => runMenuCommand("export_docx"))}><SheetIcon>{SHEET_ICONS.word}</SheetIcon>Word로 내보내기</button>
         </div>
         <div className="phone-sheet-group">
-          <button type="button" onClick={pick(onNewRevision)}>수정고로 보관</button>
-          <button type="button" onClick={pick(onScriptSettings)}>스크립트 설정</button>
-          <button type="button" onClick={pick(onGuide)}>작성 가이드</button>
-          <button type="button" onClick={pick(() => runMenuCommand("open_settings"))}>설정</button>
+          <button type="button" onClick={pick(onNewRevision)}><SheetIcon>{SHEET_ICONS.revision}</SheetIcon>수정고로 보관</button>
+          <button type="button" onClick={pick(onScriptSettings)}><SheetIcon>{SHEET_ICONS.scriptSettings}</SheetIcon>스크립트 설정</button>
+          <button type="button" onClick={pick(onStats)}><SheetIcon>{SHEET_ICONS.stats}</SheetIcon>통계</button>
+          <button type="button" onClick={pick(onGuide)}><SheetIcon>{SHEET_ICONS.guide}</SheetIcon>작성 가이드</button>
         </div>
         <div className="phone-sheet-group">
-          <button type="button" onClick={pick(() => runMenuCommand("new_project"))}>새 프로젝트</button>
-          <button type="button" onClick={pick(() => runMenuCommand("open"))}>프로젝트 열기</button>
-          <button type="button" onClick={pick(() => runMenuCommand("save"))}>저장</button>
+          <button type="button" onClick={pick(() => runMenuCommand("new_project"))}><SheetIcon>{SHEET_ICONS.newProject}</SheetIcon>새 프로젝트</button>
+          <button type="button" onClick={pick(() => runMenuCommand("open"))}><SheetIcon>{SHEET_ICONS.open}</SheetIcon>프로젝트 열기</button>
+          <button type="button" onClick={pick(() => runMenuCommand("save"))}><SheetIcon>{SHEET_ICONS.save}</SheetIcon>저장</button>
         </div>
       </div>
     </div>
@@ -266,6 +361,81 @@ export function PhoneElementBar({ current, onPick }: { current: string; onPick: 
           onClick={() => onPick(style)}
         >
           {STYLE_LABELS[style]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 아이패드·아이폰: 원고에서 글을 고르면 그 아래에 뜨는 작은 줄 (맥의 우클릭 "메모"·"글자 모양" 대신).
+ * 원고를 꾹 누르면 iOS 기본(글 고르기·복사·붙이기)이 그대로 뜨고, 고른 글 아래에 이 줄이 함께 뜬다.
+ */
+const SELECTION_ACTIONS: Array<{ kind: string; label: string; need: "inline" | "block" | null; title: string }> = [
+  { kind: "note", label: "+ 메모", need: null, title: "고른 글에 메모 달기" },
+  { kind: "bold", label: "굵게", need: "inline", title: "굵게" },
+  { kind: "italic", label: "기울임", need: "inline", title: "기울임" },
+  { kind: "underline", label: "밑줄", need: "inline", title: "밑줄" },
+  { kind: "center", label: "가운데", need: "block", title: "가운데 정렬 (액션 줄)" },
+];
+
+export function ScriptSelectionBar() {
+  const [at, setAt] = useState<{ x: number; y: number; can: { inline: boolean; block: boolean } } | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const host = document.querySelector<HTMLElement>("[data-script-editor] .cm-editor");
+        const view = host ? EditorView.findFromDOM(host) : null;
+        const sel = view?.state.selection.main;
+        if (!view || !sel || sel.empty || !view.hasFocus) return setAt(null);
+        // iOS의 오려두기·복사·붙이기 메뉴가 고른 글 바로 위·아래에 뜨므로, 이 줄은 화면 아래(요소 버튼 줄 바로 위)에 둔다
+        const width = 300;
+        const x = Math.max(8, (window.innerWidth - width) / 2);
+        const below =
+          document.querySelector<HTMLElement>(".phone-elements")?.getBoundingClientRect().top ??
+          window.visualViewport?.height ??
+          window.innerHeight;
+        setAt({ x, y: below - 52, can: formatAvailability(view) });
+      });
+    };
+    document.addEventListener("selectionchange", update);
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("focusout", update);
+    window.visualViewport?.addEventListener("resize", update);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", update);
+      cancelAnimationFrame(raf);
+      document.removeEventListener("selectionchange", update);
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("focusout", update);
+    };
+  }, []);
+  if (!at) return null;
+  const run = (kind: string) => {
+    if (kind === "note") window.dispatchEvent(new CustomEvent("dropkick:add-note"));
+    else window.dispatchEvent(new CustomEvent("dropkick:text-format", { detail: kind }));
+  };
+  return (
+    <div className="script-selection-bar" style={{ left: at.x, top: at.y }} role="toolbar" aria-label="고른 글">
+      {SELECTION_ACTIONS.map((a) => (
+        <button
+          key={a.kind}
+          type="button"
+          title={a.title}
+          disabled={a.need ? !at.can[a.need] : false}
+          // 손가락을 떼는 순간 실행한다 (iOS는 고른 글 근처의 탭을 글 고르기 손잡이가 가져가 click이 오지 않을 때가 있다).
+          // 누를 때 기본 동작을 막아 원고의 선택·키보드가 그대로 남게 한다.
+          onTouchStart={(e) => e.preventDefault()}
+          onTouchEnd={(e) => {
+            e.preventDefault();
+            if (!e.currentTarget.disabled) run(a.kind);
+          }}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => run(a.kind)}
+        >
+          {a.label}
         </button>
       ))}
     </div>

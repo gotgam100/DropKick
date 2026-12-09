@@ -32,6 +32,8 @@ type Props = {
   onChange: (docId: string, text: string) => void;
   /** 마크다운 기호를 보여 줄지. 끄면 기호를 숨기고 최종 모양으로 보여 준다 (푸터 Markdown 버튼) */
   showSymbols?: boolean;
+  /** 커서가 있는 줄의 글 (푸터 도움말) */
+  onLine?: (line: string) => void;
 };
 
 /** 기호 숨기기 화면을 켜고 끄는 자리 (문서마다 따로 기억한 상태에도 같은 자리를 쓴다) */
@@ -80,7 +82,7 @@ const markdownStyle = HighlightStyle.define([
 const finalStyle = HighlightStyle.define(finalSpecs);
 
 export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEditor(
-  { docId, text, onChange, showSymbols = true },
+  { docId, text, onChange, showSymbols = true, onLine },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -89,6 +91,8 @@ export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEdito
   const docIdRef = useRef(docId);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onLineRef = useRef(onLine);
+  onLineRef.current = onLine;
   const showSymbolsRef = useRef(showSymbols);
   showSymbolsRef.current = showSymbols;
 
@@ -107,6 +111,10 @@ export const TextEditor = forwardRef<TextEditorHandle, Props>(function TextEdito
     textTheme,
     EditorView.updateListener.of((update) => {
       if (update.docChanged) onChangeRef.current(docIdRef.current, update.state.doc.toString());
+      if (update.docChanged || update.selectionSet || update.focusChanged) {
+        const state = update.state;
+        onLineRef.current?.(state.doc.lineAt(state.selection.main.head).text);
+      }
     }),
   ];
 

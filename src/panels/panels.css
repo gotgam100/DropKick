@@ -5770,7 +5770,7 @@ textarea.settings-input {
 /* ---------- 3막 구조: 씬 목록 + 비트 막대 (StructureBoardView.tsx) ---------- */
 .beat-board {
   grid-template-columns: minmax(0, 1fr) 260px;
-  --lanes-w: min(44%, 340px);
+  --lanes-w: calc(20% + 0.8 * min(44%, 340px)); /* 씬 이름 칸을 원래보다 20% 좁게 (원래 비트 칸 min(44%, 340px)) */
 }
 
 .beat-list {
@@ -5802,6 +5802,7 @@ textarea.settings-input {
   align-items: center;
   gap: 8px;
   padding-right: calc(var(--lanes-w) + 10px);
+  word-break: keep-all; /* 좁은 화면에서 "자동"이 "자 / 동"으로 갈리지 않게 */
 }
 
 /* 막 머리줄은 끝까지 쓰고(비트 칩은 오른쪽 끝), 막을 넘는 비트 막대보다 위에 보인다 */
@@ -5809,7 +5810,7 @@ textarea.settings-input {
   z-index: 3;
   align-items: flex-start;
   padding: 6px 6px 5px 8px;
-  border-radius: 6px 6px 0 0;
+  border-radius: 8px 8px 0 0;
   background: color-mix(in srgb, var(--phase) 18%, var(--paper));
   border-bottom: 2px solid var(--phase);
   color: var(--phase);
@@ -6040,7 +6041,7 @@ textarea.settings-input {
 }
 
 .beat-empty {
-  border-bottom: 1px dashed var(--border);
+  border-bottom: 0; /* 막 카드 테두리가 아래를 닫는다 */
   color: var(--muted);
   font-size: 11.5px;
   padding-left: 34px;
@@ -6052,6 +6053,30 @@ textarea.settings-input {
   right: 0;
   bottom: 0;
   width: var(--lanes-w);
+  /* 씬·비트 칸 경계선은 막 카드(.beat-group::after)가 그린다: 카드 사이 빈틈에는 선이 없다 */
+}
+
+/* 막(1막·2막 전반…)마다 둥근 카드로 묶고, 카드 사이를 띄운다 (GROUP_GAP) */
+.beat-group {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border: 1px solid color-mix(in srgb, var(--phase) 45%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--phase) 3%, var(--paper));
+  pointer-events: none;
+}
+
+.beat-group.phase-none {
+  --phase: var(--muted);
+}
+
+.beat-group::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: var(--lanes-w);
   border-left: 1px solid var(--border);
 }
 
@@ -6320,7 +6345,7 @@ textarea.settings-input {
   .beat-board {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
-    --lanes-w: min(40%, 200px);
+    --lanes-w: calc(20% + 0.8 * min(40%, 200px)); /* 씬 이름 칸을 원래보다 20% 좁게 (원래 비트 칸 min(40%, 200px)) */
   }
 
   .beat-detail {
@@ -6862,4 +6887,339 @@ textarea.settings-input {
 .update-progress-text {
   color: var(--muted);
   font-size: 12px;
+}
+
+/* ---------- 3막 구조: 손가락으로 (아이패드·아이폰) ---------- */
+
+/* 눌러서 고른 칩: 씬을 누르면 거기에 놓인다 */
+.beat-chip.picked {
+  background: var(--phase);
+  color: #fff;
+}
+
+.beat-chip.picked > span[aria-hidden] {
+  color: #fff;
+}
+
+.beat-row.pick-target {
+  box-shadow: inset 3px 0 0 var(--phase), inset 0 0 0 1px color-mix(in srgb, var(--caret) 30%, transparent);
+}
+
+/* "○○ — 놓을 씬을 누르세요 [취소]" */
+.beat-pick-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 240;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+.beat-pick-banner.notice {
+  padding: 10px 14px;
+}
+
+.beat-pick-banner > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.beat-pick-banner button {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--paper) 18%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+
+/* 씬 줄 우클릭(꾹 누르기): 이 막의 남은 비트 */
+.beat-scene-menu {
+  position: fixed;
+  z-index: 250;
+  min-width: 220px;
+  max-width: 260px;
+}
+
+.beat-scene-menu-label,
+.beat-scene-menu-empty {
+  padding: 5px 10px 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.beat-scene-menu-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.beat-scene-menu-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 2px;
+  background: var(--phase);
+}
+
+/* 비트 설명 칸 위: 시작·끝 ▲▼, 옮기기, 왼쪽·오른쪽, 빼기 */
+.beat-place-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.beat-place-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.beat-place-name {
+  flex: none;
+  width: 44px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.beat-place-scene {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.beat-place-scene.muted {
+  color: var(--muted);
+}
+
+.beat-step,
+.beat-place-remove,
+.beat-place-pick,
+.beat-place-seg button {
+  flex: none;
+  height: 34px;
+  min-width: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.beat-step:disabled {
+  opacity: 0.35;
+}
+
+.beat-place-seg {
+  flex: 1;
+  display: flex;
+}
+
+.beat-place-seg button {
+  flex: 1;
+  border-radius: 0;
+}
+
+.beat-place-seg button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.beat-place-seg button:last-child {
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+}
+
+.beat-place-seg button.on {
+  background: var(--caret);
+  border-color: var(--caret);
+  color: #fff;
+}
+
+.beat-place-remove {
+  color: var(--caret);
+}
+
+.beat-place-pick {
+  width: 100%;
+  color: var(--caret);
+}
+
+.beat-detail-close {
+  display: none;
+}
+
+/* 손가락: 칩·막대·끝 손잡이를 더 크게 */
+html.touch .beat-chip,
+html.touch .beat-chip-more {
+  height: 28px;
+  font-size: 12.5px;
+}
+
+html.touch .beat-bar-grip {
+  height: 10px;
+}
+
+/* 아이폰: 화면이 420px보다 좁아도 씬 목록·막대가 잘리지 않게, 설명 칸은 아래에서 올라오는 시트로 */
+html.device-iphone .pane:has(> .pane-body > .structure-view) {
+  min-width: 0;
+}
+
+html.device-iphone .structure-view {
+  padding: 8px 8px 10px;
+}
+
+html.device-iphone .beat-board {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  --lanes-w: calc(20% + 0.8 * min(42%, 170px)); /* 씬 이름 칸을 원래보다 20% 좁게 (원래 비트 칸 min(42%, 170px)) */
+}
+
+html.device-iphone .beat-detail {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 230;
+  max-height: 50vh;
+  padding: 18px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.2);
+}
+
+html.device-iphone .beat-detail:not(:has(.beat-detail-body)) {
+  display: none;
+}
+
+html.device-iphone .beat-detail-close {
+  display: block;
+  position: sticky;
+  top: -10px;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  margin: -10px -6px 6px auto; /* 따로 맨 위 줄에: 아래 "시작" 줄의 ▲▼를 밀지 않게 */
+  border: 0;
+  border-radius: 50%;
+  background: var(--button-hover);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* 시트가 떠 있으면 목록 아래쪽이 가려지지 않게 그만큼 더 스크롤할 수 있다 */
+html.device-iphone .beat-board:has(.beat-detail-body) .beat-list-inner {
+  margin-bottom: 50vh;
+}
+
+html.device-iphone .beat-pick-banner {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+/* 아이폰: 비트 이름이 길어도 "놓을 씬을 누르세요"가 잘리지 않게 다음 줄로 */
+html.device-iphone .beat-pick-banner > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+
+html.device-iphone .beat-pick-dash {
+  display: none;
+}
+
+/* 저장 상태 오른쪽 구름: iCloud에 연결된 프로젝트면 초록, 아니면 회색에 빗금 */
+.status-cloud {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 3px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  font: inherit;
+  cursor: default;
+}
+
+/* 누르면 설정 → 저장 */
+.status-cloud:hover {
+  background: var(--button-hover);
+}
+
+.status-cloud.on {
+  color: #2fa84f;
+}
+
+.status-cloud.off {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .status-cloud.on {
+    color: #4cd06e;
+  }
+}
+
+:root[data-theme="dark"] .status-cloud.on {
+  color: #4cd06e;
+}
+
+/* 연결 중: 구름 안을 같은 초록으로 채워 불이 들어온 것처럼 */
+.status-cloud.on svg path {
+  fill: currentColor;
+  fill-opacity: 0.85;
+}
+
+.status-cloud.on svg {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 55%, transparent));
+}
+
+/* 헤더 "DropKick!"을 눌러 연 정보 창: 나타나며 잠깐 좌우로 흔들린다 */
+.about-dialog.about-shake {
+  transform-origin: 50% 50%; /* 정가운데를 기준으로 좌우로만 흔들린다 (기울이면 한쪽이 붙어 있는 것처럼 보였다) */
+  animation: about-shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes about-shake {
+  0% { transform: scale(0.96) translateX(0); }
+  15% { transform: scale(1) translateX(-10px); }
+  30% { transform: translateX(9px); }
+  45% { transform: translateX(-7px); }
+  60% { transform: translateX(5px); }
+  75% { transform: translateX(-2px); }
+  100% { transform: translateX(0); }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .about-dialog.about-shake {
+    animation: none;
+  }
 }

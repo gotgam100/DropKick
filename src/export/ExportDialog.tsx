@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { DOC_TYPE_LABELS, type DocNode } from "../project/model";
 import { Group, Row, Switch } from "../settings/settingsUi";
+import { IS_TOUCH_DEVICE } from "../platform";
 
 type Props = {
   format: "pdf" | "docx";
@@ -85,16 +86,19 @@ export function ExportDialog({ format, scriptName, docs, onExport, onClose }: Pr
           <button type="button" onClick={onClose}>
             취소
           </button>
-          <button
-            type="button"
-            disabled={!script && ids.length === 0}
-            onClick={() => {
-              onExport(script, ids, true);
-              onClose();
-            }}
-          >
-            내보내고 폴더 열기
-          </button>
+          {/* 아이패드·아이폰에는 Finder가 없어서 뺀다 */}
+          {!IS_TOUCH_DEVICE && (
+            <button
+              type="button"
+              disabled={!script && ids.length === 0}
+              onClick={() => {
+                onExport(script, ids, true);
+                onClose();
+              }}
+            >
+              내보내고 폴더 열기
+            </button>
+          )}
           <button type="submit" className="primary" disabled={!script && ids.length === 0}>
             내보내기
           </button>

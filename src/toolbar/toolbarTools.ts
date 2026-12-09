@@ -89,3 +89,15 @@ export function saveToolbar(entries: readonly ToolEntry[]): void {
     // 저장하지 못해도 이번 실행 동안은 그대로 쓴다.
   }
 }
+
+/**
+ * 창이 좁아 도구 막대에서 가려진 도구 (도구 막대 끝 ⋯ 메뉴에 보인다).
+ * 도구 칸은 줄바꿈 + overflow hidden이라, 첫 줄 아래로 밀려난 버튼이 가려진 것이다.
+ * tops: 도구마다 칸 안에서의 세로 위치(offsetTop), firstRowTop: 첫 줄 위치. 순서는 도구 막대 순서대로 돌려준다.
+ */
+export function hiddenToolsOf(tools: readonly ToolId[], tops: ReadonlyMap<ToolId, number>, firstRowTop: number): ToolId[] {
+  return tools.filter((id) => {
+    const top = tops.get(id);
+    return top !== undefined && top > firstRowTop + 4;
+  });
+}

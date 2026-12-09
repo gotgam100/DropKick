@@ -1,3 +1,5 @@
+mod cloud;
+
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -190,9 +192,11 @@ fn trash_path(path: String) -> Result<(), String> {
     }
     #[cfg(desktop)]
     return trash::delete(&path).map_err(|e| format!("휴지통으로 옮길 수 없습니다: {e}"));
-    // 아이패드·아이폰에는 휴지통이 없다. 지우지 않고 그대로 둔다(시험판: 아직 정하지 않음).
-    #[cfg(mobile)]
-    Err("아이패드·아이폰에서는 아직 휴지통으로 옮길 수 없습니다.".into())
+    // 아이패드·아이폰: 파일 앱의 "최근 삭제된 항목"으로 (cloud.rs)
+    #[cfg(target_os = "ios")]
+    return cloud::trash_mobile(&path);
+    #[cfg(target_os = "android")]
+    Err("휴지통으로 옮길 수 없습니다.".into())
 }
 
 /// 비어 있는 폴더만 지운다. 안에 무언가 있으면 그대로 둔다. (.DS_Store만 있으면 빈 폴더로 본다)
@@ -260,13 +264,29 @@ fn open_in_finder(path: String) -> Result<(), String> {
 
 /// 프로젝트 파일(.dropkick)이 위치한 로컬 폴더를 Finder에서 열고 프로젝트를 표시한다.
 #[tauri::command]
-fn reveal_in_finder(path: String) -> Result<(), String> {
+#[cfg_attr(desktop, allow(unused_variables))]
+fn reveal_in_finder(app: AppHandle, path: String) -> Result<(), String> {
     let target = Path::new(&path);
     if !target.exists() {
         return Err("프로젝트 파일을 찾을 수 없습니다.".into());
     }
+    // 아이패드·아이폰: Finder 대신 파일 앱에서 프로젝트가 있는 폴더를 연다
     #[cfg(mobile)]
-    return Err("아이패드·아이폰에는 Finder가 없습니다.".into());
+    {
+        use tauri_plugin_opener::OpenerExt;
+        let folder = target.parent().unwrap_or(target).to_string_lossy().to_string();
+        let encoded: String = folder
+            .bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+                _ => format!("%{b:02X}"),
+            })
+            .collect();
+        return app
+            .opener()
+            .open_url(format!("shareddocuments://{encoded}"), None::<&str>)
+            .map_err(|e| format!("파일 앱을 열 수 없습니다: {e}"));
+    }
     #[cfg(desktop)]
     std::process::Command::new("open")
         .arg("-R")
@@ -358,6 +378,47 @@ fn set_view_menu_checks(app: AppHandle, sidebar: bool, stats: bool) -> Result<()
         }
     }
     Ok(())
+}
+
+/// 아이패드·아이폰: 내보낸 파일(PDF·Word)을 앱의 문서 폴더에 저장한다.
+/// 파일 앱에서 "나의 iPad(나의 iPhone) › DropKick"으로 보인다(Info.plist의 UIFileSharingEnabled).
+/// 같은 이름이 있으면 뒤에 " 2", " 3"…을 붙인다. 저장한 파일 이름을 돌려준다.
+#[cfg(mobile)]
+#[tauri::command]
+fn save_export(request: tauri::ipc::Request) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("잘못된 요청입니다.".into());
+    };
+    let name = request
+        .headers()
+        .get("name")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| percent_decode(v))
+        .ok_or("파일 이름이 없습니다.")?;
+    // 경로 기호가 섞이지 않게 이름만 쓴다
+    let name: String = name.chars().map(|c| if c == '/' || c == ':' { '-' } else { c }).collect();
+    let home = std::env::var("HOME").map_err(|_| "앱 폴더를 찾을 수 없습니다.".to_string())?;
+    let dir = PathBuf::from(home).join("Documents");
+    fs::create_dir_all(&dir).map_err(|e| format!("파일을 저장할 수 없습니다: {e}"))?;
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (name[..i].to_string(), name[i..].to_string()),
+        _ => (name.clone(), String::new()),
+    };
+    let mut target = dir.join(&name);
+    let mut n = 2;
+    while target.exists() {
+        target = dir.join(format!("{stem} {n}{ext}"));
+        n += 1;
+    }
+    let mut file = fs::File::create(&target).map_err(|e| format!("파일을 저장할 수 없습니다: {e}"))?;
+    file.write_all(data).map_err(|e| format!("파일을 저장할 수 없습니다: {e}"))?;
+    Ok(target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(name))
+}
+
+#[cfg(not(mobile))]
+#[tauri::command]
+fn save_export() -> Result<String, String> {
+    Err("맥에서는 쓰지 않습니다.".into())
 }
 
 #[cfg(mobile)]
@@ -653,12 +714,18 @@ pub fn run() {
             read_binary,
             write_script,
             write_binary,
+            save_export,
             ensure_dir,
             path_kind,
             list_files,
             rename_path,
             trash_path,
             remove_dir_if_empty,
+            cloud::cloud_folder,
+            cloud::device_folder,
+            cloud::list_projects,
+            cloud::file_stamp,
+            cloud::download_cloud_items,
             prune_backups,
             open_in_finder,
             reveal_in_finder,
@@ -672,6 +739,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            // 아이패드·아이폰: 다른 앱에서 돌아오면 화면에 알린다. 다른 기기(iCloud)에서 프로젝트가 바뀌었는지 본다.
+            // (iOS 웹뷰는 앱 전환 때 visibilitychange를 늘 보내지는 않는다)
+            #[cfg(mobile)]
+            if let tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::Resumed, .. } = &event {
+                let _ = app.emit("app-resumed", ());
+            }
             // Finder에서 .dropkick 프로젝트를 더블클릭하거나 앱 아이콘에 끌어다 놓은 경우
             // (iOS에서는 파일 앱에서 다른 앱으로 열 때 같은 이벤트가 온다)
             #[cfg(any(target_os = "macos", target_os = "ios"))]

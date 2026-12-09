@@ -5,13 +5,15 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 
 type Props = {
   onClose: () => void;
+  /** 헤더 오른쪽 "DropKick!"을 눌러 열었으면 잠깐 흔들며 나타난다 */
+  shake?: boolean;
 };
 
 const GITHUB_RELEASES_URL = "https://github.com/gotgam100/DropKick";
 /** 앱스토어의 개발자 페이지: iOS 앱과 macOS 앱이 함께 나온다. */
 const OTHER_APPS_URL = "https://apps.apple.com/kr/developer/seunghwa-baek/id1892791489";
 
-export function AboutDialog({ onClose }: Props) {
+export function AboutDialog({ onClose, shake = false }: Props) {
   // 설치된 앱의 실제 버전을 보여 준다 (버전을 올려도 이 파일은 고치지 않아도 된다)
   const [version, setVersion] = useState("0.7.2");
   useEffect(() => {
@@ -41,7 +43,7 @@ export function AboutDialog({ onClose }: Props) {
   return (
     <div className="dialog-backdrop" onMouseDown={onClose}>
       <div
-        className="dialog about-dialog"
+        className={`dialog about-dialog${shake ? " about-shake" : ""}`}
         role="dialog"
         aria-label="DropKick 정보"
         onMouseDown={(e) => e.stopPropagation()}

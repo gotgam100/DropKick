@@ -40,5 +40,6 @@ tauri-plugin-updater = "2"
 # 맥 휴지통으로 옮기기. iOS에는 휴지통이 없어서 데스크톱에서만 쓴다.
 trash = "5"
 
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation = { version = "0.3", features = ["NSUserDefaults", "NSString"] }
+# 맥: 설정 기억(NSUserDefaults). 맥·iOS: iCloud 폴더 찾기, 받아 오기, 휴지통 (NSFileManager)
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+objc2-foundation = { version = "0.3", features = ["NSUserDefaults", "NSString", "NSFileManager", "NSURL", "NSError"] }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { TrashAutoEmptyDays } from "../project/trash";
 import { limitCustomQuotes } from "../footer/quoteFlow";
-import { documentsFolder } from "../project/projectFolder";
+import { automaticProjectFolder, cloudFolder, DEVICE_FOLDER_SETTING, folderLabel, isOldDefault } from "../project/projectFolder";
 import packageMenuImage from "./images/package-menu.png";
 import packageFilesImage from "./images/package-files.png";
 import { Group, Info, Popup, Row, SettingsIcon, Switch, type IconName, type IconTone } from "./settingsUi";
 import { resetTips } from "../editor/writingHints";
+import { IS_IPHONE, IS_TOUCH_DEVICE } from "../platform";
 import { LINE_STYLES, STYLE_LABELS, type LineStyle } from "../editor/styles";
 import {
   APP_SHORTCUT_IDS,
@@ -37,6 +38,31 @@ type Props = {
   isStandalone?: boolean;
 };
 
+const REQUESTED_TAB_KEY = "dropkick.settings.openTab";
+
+/** 설정을 특정 탭으로 열어 달라고 적어 둔다 (푸터 iCloud 표시 → 저장 탭). 맥은 설정이 따로 창이라 localStorage로 전한다. */
+export function requestSettingsTab(tab: "view" | "writing" | "shortcuts" | "backup") {
+  try {
+    localStorage.setItem(REQUESTED_TAB_KEY, `${tab}:${Date.now()}`);
+  } catch {
+    /* 저장소를 못 쓰면 첫 탭으로 열린다 */
+  }
+}
+
+function takeRequestedTab(): TabId | null {
+  try {
+    const raw = localStorage.getItem(REQUESTED_TAB_KEY);
+    if (!raw) return null;
+    localStorage.removeItem(REQUESTED_TAB_KEY);
+    const [tab, at] = raw.split(":");
+    // 오래전에 남은 요청은 무시한다
+    if (Date.now() - Number(at) > 10_000) return null;
+    return (["view", "writing", "shortcuts", "backup"] as const).find((t) => t === tab) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function SettingsDialog({
   settings,
   onChangeSettings,
@@ -45,23 +71,38 @@ export function SettingsDialog({
   isStandalone,
 }: Props) {
   const [tipsReset, setTipsReset] = useState(false);
-  const [tab, setTab] = useState<TabId>("view");
+  const [tab, setTab] = useState<TabId>(() => takeRequestedTab() ?? "view");
+  // 맥: 설정 창이 이미 열려 있으면 다른 창(본 창)에서 적어 둔 탭으로 바꾼다
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== REQUESTED_TAB_KEY || !e.newValue) return;
+      const next = takeRequestedTab();
+      if (next) setTab(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
-  // 기본 저장 위치를 보여 주려고 문서 폴더 경로를 한 번 읽어 둔다
-  const [folders, setFolders] = useState({ documents: "" });
+  // 기본 저장 위치를 보여 주려고 자동 폴더(iCloud Drive › DropKick, 없으면 문서 폴더)를 한 번 읽어 둔다
+  const [folders, setFolders] = useState({ automatic: "", cloud: "" });
   useEffect(() => {
     void (async () => {
-      setFolders({ documents: await documentsFolder() });
+      const [automatic, cloud] = await Promise.all([automaticProjectFolder(), cloudFolder()]);
+      setFolders({ automatic, cloud });
+      // 맥: 예전 기본값(문서 폴더)이 남아 있으면 새 기본값(iCloud › DropKick)으로 돌린다
+      const saved = settings.projectFolder;
+      if (saved && saved !== DEVICE_FOLDER_SETTING && cloud && (await isOldDefault(saved))) patch({ projectFolder: "" });
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const projectFolder = settings.projectFolder || folders.documents;
+  const projectFolder = settings.projectFolder || folders.automatic;
   const chooseProjectFolder = async () => {
     try {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const chosen = await open({ directory: true, multiple: false, title: "기본 저장 위치 고르기", defaultPath: projectFolder || undefined });
       if (typeof chosen !== "string") return;
-      // 문서 폴더를 고르면 기본값(빈 글)으로 둔다
-      patch({ projectFolder: chosen.replace(/\/+$/, "") === folders.documents.replace(/\/+$/, "") ? "" : chosen });
+      // 자동 폴더(iCloud DropKick 또는 문서 폴더)를 고르면 기본값(빈 글)으로 둔다
+      patch({ projectFolder: chosen.replace(/\/+$/, "") === folders.automatic.replace(/\/+$/, "") ? "" : chosen });
     } catch {
       /* 앱 밖에서는 폴더 고르기 창을 열 수 없다 */
     }
@@ -169,7 +210,8 @@ export function SettingsDialog({
     { id: "writing", label: "쓰기", icon: "pen", tone: "orange" },
     { id: "shortcuts", label: "단축키", icon: "keyboard", tone: "purple" },
     { id: "backup", label: "저장", icon: "backup", tone: "green" },
-  ];
+  ].filter((t) => !(IS_IPHONE && t.id === "shortcuts")) as { id: TabId; label: string; icon: IconName; tone: IconTone }[];
+  // 아이폰에는 키보드 단축키가 없어서 단축키 탭을 뺀다
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   const backupChoices = Array.from(new Set([10, 15, 30, 50, 100, settings.backupKeepCount])).sort((a, b) => a - b);
 
@@ -270,6 +312,8 @@ export function SettingsDialog({
                   </button>
                   <Switch label="요소 도움말" checked={settings.showWritingHints} onChange={(v) => patch({ showWritingHints: v })} />
                 </Row>
+                {/* 아이폰은 푸터에 명대사 자리가 없어 이 설정을 감춘다 */}
+                {!IS_IPHONE && (
                 <Row
                   icon="quote"
                   tone="teal"
@@ -290,6 +334,7 @@ export function SettingsDialog({
                 >
                   <Switch label="하단 명대사" checked={settings.showFooterQuotes} onChange={(v) => patch({ showFooterQuotes: v })} />
                 </Row>
+                )}
               </Group>
             </div>
           )}
@@ -475,10 +520,30 @@ export function SettingsDialog({
               </Group>
 
               <Group title="프로젝트 파일">
+                {IS_TOUCH_DEVICE ? (
+                  // 아이패드·아이폰: 폴더 고르기 창이 없어서 iCloud / 이 기기 중에서 고른다
+                  <Row
+                    icon="open"
+                    tone="green"
+                    label="기본 저장 위치"
+                    sub="iCloud › DropKick에 두면, 맥북, 아이패드, 아이폰에서 공유가 가능해요."
+                  >
+                    <Popup
+                      label="기본 저장 위치"
+                      value={settings.projectFolder === DEVICE_FOLDER_SETTING || !folders.cloud ? "device" : "cloud"}
+                      options={[
+                        ...(folders.cloud ? [{ value: "cloud" as const, label: "iCloud Drive › DropKick" }] : []),
+                        { value: "device" as const, label: IS_IPHONE ? "나의 iPhone › DropKick" : "나의 iPad › DropKick" },
+                      ]}
+                      onChange={(next) => patch({ projectFolder: next === "device" ? DEVICE_FOLDER_SETTING : "" })}
+                    />
+                  </Row>
+                ) : (
                 <Row
                   icon="open"
                   tone="green"
                   label="기본 저장 위치"
+                  sub="iCloud › DropKick에 두면, 맥북, 아이패드, 아이폰에서 공유가 가능해요."
                   below={
                     <button
                       type="button"
@@ -486,11 +551,13 @@ export function SettingsDialog({
                       title={projectFolder ? `${projectFolder}\n눌러서 다른 폴더 고르기` : "눌러서 다른 폴더 고르기"}
                       onClick={chooseProjectFolder}
                     >
-                      <span className="settings-path-text">{projectFolder || "문서 폴더"}</span>
+                      <span className="settings-path-text">{projectFolder ? folderLabel(projectFolder, folders.cloud) : "문서 폴더"}</span>
                       <span className="settings-path-action">변경…</span>
                     </button>
                   }
                 />
+                )}
+                {!IS_TOUCH_DEVICE && (
                 <Row
                   icon="package"
                   tone="green"
@@ -514,6 +581,7 @@ export function SettingsDialog({
                     </div>
                   }
                 />
+                )}
               </Group>
 
               <Group title="휴지통">

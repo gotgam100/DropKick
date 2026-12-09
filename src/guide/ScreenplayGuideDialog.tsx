@@ -1,3 +1,4 @@
+import { IS_IPHONE } from "../platform";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   SAMPLE_KOREAN_SCRIPT_TITLE,
@@ -199,7 +200,9 @@ export function ScreenplayGuideDialog({ onClose, onLoadSampleProject, isStandalo
           {page === 1 && <GuideStructurePage />}
           {page === 0 && (
             <p className="guide-structure-lead guide-elements-lead">
-              시나리오 작성 시 필요한 기본 요소들을 소개합니다. 단축키와 줄바꿈 규칙을 통해 손쉽게 작성해보세요.
+              {IS_IPHONE
+                ? "시나리오 작성 시 필요한 기본 요소들을 소개합니다. 글을 쓸 때 키보드 위 요소 막대에서 골라 쓰세요."
+                : "시나리오 작성 시 필요한 기본 요소들을 소개합니다. 단축키와 줄바꿈 규칙을 통해 손쉽게 작성해보세요."}
             </p>
           )}
           {page === 0 && (

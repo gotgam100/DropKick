@@ -5,9 +5,19 @@
 
 /* ---------- 공통 (아이패드·아이폰): 손가락으로 누르기 좋게 ---------- */
 
-/* 맥 제목 줄(파일 경로·수정됨)은 메뉴 막대가 없는 기기에서는 빼고, 저장 상태는 아래 상태 줄에 있다. */
-html.touch .titlebar {
+/* 제목 줄(경로·수정됨): 아이폰은 위 막대가 따로 있어서 빼고, 아이패드는 신호등 자리 없이 얇게 보여 준다 (경로 칸을 눌러 이동) */
+html.device-iphone .titlebar {
   display: none;
+}
+
+html.device-ipad .titlebar {
+  height: 36px;
+  padding-left: 12px;
+}
+
+html.device-ipad .titlebar-crumb {
+  padding: 4px 7px;
+  font-size: 13px;
 }
 
 html.touch .toolbar {
@@ -257,7 +267,9 @@ html.device-iphone .workspace {
 }
 
 .phone-sheet-group button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   min-height: 48px;
   padding: 0 16px;
@@ -272,6 +284,11 @@ html.device-iphone .workspace {
 
 .phone-sheet-group button:first-child {
   border-top: 0;
+}
+
+.phone-sheet-icon {
+  flex: none;
+  color: var(--caret);
 }
 
 /* 키보드 위 요소 버튼 줄 */
@@ -465,14 +482,53 @@ html.device-iphone .guide-title-row {
   gap: 8px;
 }
 
+/* 가이드 몸통 전체를 한 덩어리로 스크롤한다 (안쪽 칸마다 높이를 묶지 않음) */
 html.device-iphone .guide-body {
+  min-height: 0;
   max-height: none;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.device-iphone .guide-body > *,
+html.device-iphone .guide-infographic-board,
+html.device-iphone .guide-quick,
+html.device-iphone .guide-outline-layout,
+html.device-iphone .guide-quick-cols {
+  flex: none;
+  min-height: auto;
+  overflow: visible;
 }
 
 html.device-iphone .guide-infographic-board {
   flex-direction: column;
+}
+
+/* 아이폰에는 키보드 단축키가 없어서 ⌘ 표시를 뺀다 */
+html.device-iphone .guide-kbd {
+  display: none;
+}
+
+/* 2쪽 이야기 구조: 기호 버튼과 씬 목록을 위아래로 */
+html.device-iphone .guide-outline-layout {
+  flex-direction: column;
+}
+
+html.device-iphone .guide-outline-buttons {
   flex: none;
+  padding-top: 0;
+}
+
+html.device-iphone .guide-outline-demo .guide-quick-pane:first-child {
+  flex: none;
+  width: 100%;
+}
+
+html.device-iphone .guide-title-row .guide-action-primary {
+  width: 100%;
+  justify-content: center;
 }
 
 html.device-iphone .guide-callouts-col {
@@ -481,4 +537,244 @@ html.device-iphone .guide-callouts-col {
 
 html.device-iphone .guide-paper-col {
   display: none;
+}
+
+/* ---------- 꾹 누르기 ---------- */
+
+/* 꾹 누를 때 iOS가 띄우는 링크·그림 미리보기와 글 고르기를 막는다 (글 쓰는 칸은 그대로) */
+html.touch body {
+  -webkit-touch-callout: none;
+}
+
+html.touch .project-tree,
+html.touch .tree-menu,
+html.touch .toolbar,
+html.touch .statusbar,
+html.touch .phone-tabs,
+html.touch .phone-top {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.touch .cm-content,
+html.touch input,
+html.touch textarea {
+  -webkit-touch-callout: default;
+}
+
+/* 원고에서 글을 고르면 뜨는 줄: + 메모 · 굵게 · 기울임 · 밑줄 · 가운데 */
+.script-selection-bar {
+  position: fixed;
+  z-index: 260;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--chrome);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.script-selection-bar button {
+  height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.script-selection-bar button:first-child {
+  color: var(--caret);
+}
+
+.script-selection-bar button:disabled {
+  opacity: 0.35;
+}
+
+/* ---------- PDF·Word 공유 카드 (아이패드·아이폰) ---------- */
+
+.share-card-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.share-card {
+  width: min(380px, 100%);
+  padding: 20px 20px 16px;
+  border-radius: 14px;
+  background: var(--chrome);
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.share-card-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.share-card-name {
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.share-card-hint {
+  margin: 12px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.share-card-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.share-card-buttons button {
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.share-card-buttons .share-card-ok {
+  border-color: var(--caret);
+  background: var(--caret);
+  color: #fff;
+}
+
+/* 프로젝트 저장·열기 창 (ProjectFilesDialog) */
+.project-files-dialog {
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+
+.settings-row.project-pick-row {
+  display: flex;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* 목록 줄 오른쪽 끝의 › : 누르면 열린다는 표시 (다른 대화상자의 카드 줄과 같은 모양) */
+.settings-row.project-pick-row .settings-row-main {
+  flex: 1;
+  align-items: center;
+}
+
+.project-pick-chevron {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.settings-row.project-pick-row:active {
+  background: var(--hover, rgba(127, 127, 127, 0.12));
+}
+
+/* 프로젝트 열기·저장 창: 제목과 아래 글 사이를 넉넉하게 (다른 대화상자와 같은 카드 모양) */
+.dialog.project-files-dialog h2 {
+  margin-bottom: 12px;
+}
+
+.dialog.project-files-dialog .dialog-hint {
+  margin-bottom: 18px;
+}
+
+/* 폰 맞춤: 현재 줄 요소 이름표는 종이 왼쪽 여백(-1.4in)이 없어서 화면 밖으로 나갔다.
+   왼쪽 40px 칸 안에 작게 둔다. 씬헤딩 줄은 그 칸에 씬 번호가 있어서 이름표를 숨긴다. */
+.app.phone-fit .paper .cm-line.sl-current:not(.sl-act):not(.sl-chapter):not(.sl-synopsis)::before {
+  left: -38px;
+  width: 34px;
+  font-size: 9px;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.app.phone-fit:not(.hide-scene-numbers) .paper .cm-line.sl-scene.sl-current::before {
+  display: none;
+}
+
+/* 아이폰 가이드: 키보드 Tab 안내 줄도 뺀다 */
+html.device-iphone .guide-tab-callout {
+  display: none;
+}
+
+/* ---------- 아이폰 설정 창: 탭은 위에 가로로, 내용은 화면 폭 그대로 ---------- */
+html.device-iphone .settings-mac {
+  flex-direction: column;
+  width: calc(100vw - 16px) !important;
+  height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  max-height: none !important;
+  transform: none !important;
+}
+
+html.device-iphone .settings-mac .settings-nav {
+  flex: none;
+  padding: 10px 10px 8px;
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+html.device-iphone .settings-mac .settings-nav-title {
+  display: none;
+}
+
+html.device-iphone .settings-mac .settings-nav [role="tablist"] {
+  flex-direction: row;
+  gap: 4px;
+}
+
+html.device-iphone .settings-mac .settings-nav-item {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+
+html.device-iphone .settings-mac .settings-main-head {
+  padding-left: 16px;
+  padding-right: 10px;
+}
+
+html.device-iphone .settings-mac .settings-body {
+  padding: 4px 12px 24px;
+}
+
+/* 줄이 좁으면 오른쪽 조절 칸이 이름을 누르지 않게: 이름은 줄바꿈 없이 줄이고 설명은 아래로 */
+html.device-iphone .settings-mac .settings-row-text {
+  min-width: 0;
+  flex: 1;
+}
+
+html.device-iphone .settings-mac .settings-row-label {
+  white-space: nowrap;
 }

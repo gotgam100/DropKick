@@ -14,6 +14,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { confirm, message, open, save } from "@tauri-apps/plugin-dialog";
+import { IS_IPHONE, IS_TOUCH_DEVICE } from "../platform";
+import { saveExportOnDevice } from "../mobile/shareFile";
 import type { EditorHandle } from "../editor/Editor";
 import type { TextEditorHandle } from "../editor/TextEditor";
 import type { ScriptLine } from "../editor/lineStyles";
@@ -25,6 +27,7 @@ import type { Answers, Question } from "../importer/types";
 import { FONT_PATHS, type FontFiles } from "../pdf/fonts";
 import {
   BLANK_SCRIPT_LINES,
+  MANIFEST_FILE,
   PROJECT_EXTENSION,
   ProjectError,
   createProject,
@@ -53,7 +56,9 @@ import { buildExtraSection, type ExtraSection } from "../export/extras";
 import { DEFAULT_CHARACTER_PRESET, formatPresetText, loadPresets, type DocPreset } from "./presets";
 import { samePosition } from "./viewPositions";
 import { loadSettings } from "../settings/settings";
-import { defaultProjectFolder, joinFolder } from "./projectFolder";
+import { cloudFolder, defaultProjectFolder, deviceFolder, joinFolder, projectPathLabel } from "./projectFolder";
+import { changedElsewhere, syncAction } from "./cloudSync";
+import { pickProject } from "../mobile/projectPicker";
 import { expiredTrash, makeRevisionTrashItem, makeTrashItem, restoreTrashItem, trashDocs, type TrashItem } from "./trash";
 import { createDefaultStructureBoard, serializeStructureBoard } from "../structure/structureModel";
 import { compactSettings, sceneNumberSideOf, sceneStartOf, type ScriptSettings } from "./scriptSettings";
@@ -193,6 +198,28 @@ async function showError(text: string, error: unknown) {
   else window.alert(`${text}\n\n${detail}`);
 }
 
+/** 최근에 쓰던 프로젝트가 원래 자리에 없으면 true */
+async function projectMissing(path: string): Promise<boolean> {
+  try {
+    return (await tauriFs.kind(path)) !== "dir";
+  } catch {
+    return true;
+  }
+}
+
+/** "원래 위치는 ○○였는데 지금 거기에 프로젝트가 없어요" 안내 */
+async function notifyMissingProject(path: string) {
+  const [cloud, device] = await Promise.all([cloudFolder().catch(() => ""), IS_TOUCH_DEVICE ? deviceFolder().catch(() => "") : ""]);
+  const where = projectPathLabel(path, cloud, device, IS_IPHONE ? "나의 iPhone" : "나의 iPad");
+  const name = path.split("/").filter(Boolean).pop()?.replace(/\.dropkick$/, "") ?? "프로젝트";
+  const text =
+    `"${name}" 프로젝트를 찾을 수 없어요.\n\n` +
+    `원래 위치: ${where}\n\n` +
+    "지금 그 자리에 프로젝트가 없어요. 옮기거나 이름을 바꿨다면 '프로젝트 열기'로 새 위치에서 열어 주세요.";
+  if (isTauri()) await message(text, { title: "DropKick", kind: "warning" });
+  else window.alert(text);
+}
+
 async function ask(text: string, okLabel: string): Promise<boolean> {
   if (!isTauri()) return window.confirm(text);
   return confirm(text, {
@@ -292,7 +319,16 @@ async function finishOverwrite(path: string, aside: string, saved: boolean) {
   }
 }
 
-async function chooseNewProjectPath(name: string, currentPath: string | null): Promise<{ path: string; aside?: string } | null> {
+async function chooseNewProjectPath(
+  name: string,
+  currentPath: string | null,
+  title = "프로젝트 저장",
+): Promise<{ path: string; aside?: string } | null> {
+  // 아이패드·아이폰: 앱 안 저장 창(이름 + iCloud / 이 기기). 같은 이름은 창이 숫자를 붙여 피한다.
+  if (IS_TOUCH_DEVICE) {
+    const picked = await pickProject({ mode: "save", name, title });
+    return picked ? { path: picked } : null;
+  }
   const chosen = await save({
     title: "프로젝트 저장",
     defaultPath: joinFolder(await defaultProjectFolder(), `${name}${PROJECT_EXTENSION}`),
@@ -324,6 +360,20 @@ async function chooseNewProjectPath(name: string, currentPath: string | null): P
     }
   }
   return null;
+}
+
+/** project.json을 마지막으로 고친 시각 (다른 기기에서 바뀌었는지 알아보는 기준, cloudSync.ts) */
+async function manifestStamp(path: string): Promise<number> {
+  try {
+    return await invoke<number>("file_stamp", { path: joinPath(path, MANIFEST_FILE) });
+  } catch {
+    return 0;
+  }
+}
+
+/** iCloud에만 있고 이 기기에 아직 없는 파일을 받아 온다 (iOS. 맥은 할 일 없음) */
+async function downloadCloudItems(path: string): Promise<void> {
+  await invoke<number>("download_cloud_items", { root: path });
 }
 
 function newSession(path: string | null, manifest: ProjectManifest, texts: Map<string, string>, titlePage: string | null, saved: boolean): Session {
@@ -365,6 +415,12 @@ export function useProject(
     at: null,
   });
   const lastBackupRef = useRef(0);
+  /** 열거나 저장했을 때 project.json 시각. 다르면 다른 기기에서 바뀐 것 (cloudSync.ts) */
+  const diskStampRef = useRef<number | null>(null);
+  /** 다른 기기에서 바뀐 걸 알았을 때 어느 쪽을 남길지 묻는 함수 (아래 resolveConflict, 순서 때문에 ref로) */
+  const resolveConflictRef = useRef<(() => Promise<"overwrite" | "stop">) | null>(null);
+  /** "나중에"를 고른 파일 시각: 이 시각 그대로인 동안 자동 저장은 묻지 않고 멈춘다 */
+  const snoozedStampRef = useRef<number | null>(null);
   const scriptDirtyRef = useRef(false);
   const busyRef = useRef(false);
 
@@ -430,6 +486,24 @@ export function useProject(
       const start = sessionRef.current;
       const editor = editorRef.current;
       if (!editor) return false;
+      // 다른 기기(iCloud)에서 그 사이에 바뀌었으면 덮어쓰지 않고 묻는다
+      if (!all && start.path === path) {
+        const disk = await manifestStamp(path);
+        if (changedElsewhere(diskStampRef.current, disk)) {
+          if (auto && snoozedStampRef.current === disk) {
+            setSaveStatus((s) => ({ ...s, state: "error" }));
+            return false;
+          }
+          const answer = (await resolveConflictRef.current?.()) ?? "stop";
+          if (answer !== "overwrite") {
+            if (sessionRef.current.path === path && diskStampRef.current !== null && changedElsewhere(diskStampRef.current, disk)) {
+              snoozedStampRef.current = disk;
+              setSaveStatus((s) => ({ ...s, state: "error" }));
+            }
+            return false;
+          }
+        }
+      }
       setSaveStatus((s) => ({ ...s, state: "saving" }));
       try {
         const token = editor.captureSaveState();
@@ -466,6 +540,8 @@ export function useProject(
           invoke("prune_backups", { project: path, keep }).catch(() => {});
         }
         if (token) editor.markSavedAt(token);
+        diskStampRef.current = await manifestStamp(path);
+        snoozedStampRef.current = null;
 
         // 저장하는 동안 바뀐 것(새로 쓴 글, 트리 변경)은 그대로 두고, 저장한 것만 "저장됨"으로 표시한다.
         const current = sessionRef.current;
@@ -538,7 +614,11 @@ export function useProject(
   /** 다른 이름으로 저장 = 새 폴더에 모든 문서를 저장 */
   const saveAs = useCallback(async (): Promise<boolean> => {
     const current = sessionRef.current;
-    const target = await chooseNewProjectPath(current.path ? `${sessionTitle(current)} 사본` : sessionTitle(current), current.path);
+    const target = await chooseNewProjectPath(
+      current.path ? `${sessionTitle(current)} 사본` : sessionTitle(current),
+      current.path,
+      current.path ? "다른 이름으로 저장" : "프로젝트 저장",
+    );
     if (!target) return false;
     const saved = await writeProjectTo(target.path, true);
     if (target.aside) await finishOverwrite(target.path, target.aside, saved);
@@ -588,7 +668,11 @@ export function useProject(
 
   const openProjectAt = useCallback(
     async (path: string, quiet = false) => {
+      // iCloud에만 있고 이 기기에 아직 없는 파일부터 받아 온다
+      await downloadCloudItems(path);
       const loaded = await loadProject(tauriFs, path);
+      diskStampRef.current = await manifestStamp(path);
+      snoozedStampRef.current = null;
       const { titlePage, lines } = scriptLinesOf(loaded.texts.get(loaded.manifest.mainScript) ?? "");
       applySceneStart(loaded.manifest);
       editorRef.current?.load(lines, loaded.manifest.viewPositions?.[loaded.manifest.mainScript]);
@@ -620,7 +704,8 @@ export function useProject(
    */
   const openProjectFolder = useCallback(async () => {
     if (!(await confirmDiscard())) return;
-    let chosen = await open({
+    // 아이패드·아이폰: 앱 안 목록(iCloud Drive › DropKick, 이 기기)에서 고른다
+    let chosen = IS_TOUCH_DEVICE ? await pickProject({ mode: "open" }) : await open({
       multiple: false,
       directory: false,
       title: "프로젝트 열기",
@@ -636,18 +721,92 @@ export function useProject(
     }
   }, [confirmDiscard, openProjectAt]);
 
+  // ---------- 다른 기기(iCloud)에서 바뀌었을 때 ----------
+
+  const conflictOpenRef = useRef(false);
+  /** 이 기기와 다른 기기 양쪽에서 고쳤을 때 어느 쪽을 남길지 묻는다. "overwrite"면 이 기기 것으로 저장해도 된다 */
+  const resolveConflict = useCallback(async (): Promise<"overwrite" | "stop"> => {
+    const path = sessionRef.current.path;
+    if (!path || conflictOpenRef.current) return "stop";
+    conflictOpenRef.current = true;
+    try {
+      const answer = await message(
+        `"${sessionTitle(sessionRef.current)}"을(를) 다른 기기에서 고쳤어요.\n이 기기에서 고친 내용도 있어서 한쪽만 남길 수 있어요.\n\n· 다른 기기 것 불러오기: 이 기기에서 고친 내용은 사라집니다.\n· 이 기기 것으로 덮기: 다른 기기에서 고친 내용이 사라집니다.\n· 나중에: 저장을 멈추고 그대로 둡니다.`,
+        { title: "DropKick", kind: "warning", buttons: { yes: "다른 기기 것 불러오기", no: "이 기기 것으로 덮기", cancel: "나중에" } },
+      );
+      if (answer === "다른 기기 것 불러오기" || answer === "Yes") {
+        await openProjectAt(path, true);
+        return "stop";
+      }
+      if (answer === "이 기기 것으로 덮기" || answer === "No") return "overwrite";
+      return "stop";
+    } catch (error) {
+      await showError("다른 기기에서 고친 프로젝트를 불러오지 못했습니다.", error);
+      return "stop";
+    } finally {
+      conflictOpenRef.current = false;
+    }
+  }, [openProjectAt]);
+  resolveConflictRef.current = resolveConflict;
+
+  // 앱으로 돌아올 때(아이패드 앱 전환, 맥 창 선택): 다른 기기에서 바뀌었으면
+  // 이 기기에서 고친 게 없을 때는 조용히 다시 불러오고, 양쪽 다 고쳤으면 묻는다.
+  useEffect(() => {
+    if (!isTauri()) return;
+    let running = false;
+    const check = async (resumed = false) => {
+      const path = sessionRef.current.path;
+      if (!path || running || busyRef.current || (!resumed && document.visibilityState !== "visible")) return;
+      running = true;
+      try {
+        await downloadCloudItems(path).catch(() => {});
+        const disk = await manifestStamp(path);
+        if (snoozedStampRef.current === disk) return;
+        const action = syncAction(changedElsewhere(diskStampRef.current, disk), dirtyRef.current);
+        if (action === "reload") await openProjectAt(path, true);
+        else if (action === "ask" && (await resolveConflict()) === "overwrite") await writeProjectTo(path, false);
+      } catch {
+        // 확인은 덤이라 실패해도 쓰던 것을 그대로 둔다
+      } finally {
+        running = false;
+      }
+    };
+    const onFocus = () => void check();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    // 아이패드·아이폰: 앱 전환에서 돌아왔다는 알림 (lib.rs, iOS 웹뷰는 visibilitychange를 늘 보내지는 않는다)
+    let unlisten: (() => void) | null = null;
+    let disposed = false;
+    if (IS_TOUCH_DEVICE) {
+      void listen("app-resumed", () => void check(true)).then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      });
+    }
+    return () => {
+      disposed = true;
+      unlisten?.();
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [openProjectAt, resolveConflict, writeProjectTo]);
+
   // ---------- 새로 만들기 ----------
 
   const newProject = useCallback(async () => {
     if (!(await confirmDiscard())) return;
-    const { manifest, texts } = createProject("제목 없음");
+    // 아이패드·아이폰: 처음부터 제목과 저장할 곳(iCloud / 이 기기)을 정하고 바로 저장한다
+    const target = IS_TOUCH_DEVICE ? await chooseNewProjectPath("제목 없음", null, "새 프로젝트") : null;
+    if (IS_TOUCH_DEVICE && !target) return;
+    const { manifest, texts } = createProject(target ? projectTitleFromPath(target.path) : "제목 없음");
     const { titlePage, lines } = scriptLinesOf(texts.get(manifest.mainScript) ?? "");
     applySceneStart(manifest);
     editorRef.current?.load(lines);
     setScriptDirty(false);
     setSession(newSession(null, manifest, texts, titlePage, false), manifest.mainScript);
+    if (target) await writeProjectTo(target.path, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirmDiscard, editorRef, setScriptDirty, setSession]);
+  }, [confirmDiscard, editorRef, setScriptDirty, setSession, writeProjectTo]);
 
   /** 특정 원고 내용(예: 예시 스크립트)으로 새 프로젝트를 시작한다 */
   const newProjectWithScript = useCallback(
@@ -1590,10 +1749,10 @@ export function useProject(
   const exportPdf = useCallback(async (source?: { name: string; script: string }, bundle?: ExportBundle) => {
     const editor = editorRef.current;
     if (!editor) return;
-    const chosen = await save({
-      defaultPath: `${sessionTitle(sessionRef.current)}${scriptLabel()}${source ? ` ${source.name}` : ""}${bundle?.script === false ? " 문서" : ""}.pdf`,
-      filters: [{ name: "PDF", extensions: ["pdf"] }],
-    });
+    const fileName = `${sessionTitle(sessionRef.current)}${scriptLabel()}${source ? ` ${source.name}` : ""}${bundle?.script === false ? " 문서" : ""}.pdf`;
+    // 아이패드·아이폰: 저장 창 대신 앱 문서 폴더에 저장하고 공유 시트를 권한다 (src/mobile/shareFile.ts)
+    const share = IS_TOUCH_DEVICE;
+    const chosen = share ? fileName : await save({ defaultPath: fileName, filters: [{ name: "PDF", extensions: ["pdf"] }] });
     if (!chosen) return;
     const path = /\.pdf$/i.test(chosen) ? chosen : `${chosen}.pdf`;
     try {
@@ -1602,6 +1761,10 @@ export function useProject(
       const settings = settingsOf(sessionRef.current.manifest);
       const doc = bundle?.script === false ? null : exportDocument(source ? scriptLinesOf(source.script) : { titlePage: sessionRef.current.titlePage, lines: editor.getLines() });
       const bytes = await buildPdf(doc, await loadFonts(), bundle?.extras, { watermark: settings?.watermark });
+      if (share) {
+        await saveExportOnDevice(bytes, fileName, "application/pdf", "PDF");
+        return;
+      }
       await invoke("write_binary", bytes, { headers: { path: encodeURIComponent(path) } });
       if (bundle?.reveal) await invoke("reveal_in_finder", { path }).catch(() => {}); // 파일은 이미 저장했으니 Finder를 못 열어도 오류로 알리지 않는다
     } catch (error) {
@@ -1613,16 +1776,24 @@ export function useProject(
   const exportDocx = useCallback(async (source?: { name: string; script: string }, bundle?: ExportBundle) => {
     const editor = editorRef.current;
     if (!editor) return;
-    const chosen = await save({
-      defaultPath: `${sessionTitle(sessionRef.current)}${scriptLabel()}${source ? ` ${source.name}` : ""}${bundle?.script === false ? " 문서" : ""}.docx`,
-      filters: [{ name: "Word 문서", extensions: ["docx"] }],
-    });
+    const fileName = `${sessionTitle(sessionRef.current)}${scriptLabel()}${source ? ` ${source.name}` : ""}${bundle?.script === false ? " 문서" : ""}.docx`;
+    const share = IS_TOUCH_DEVICE;
+    const chosen = share ? fileName : await save({ defaultPath: fileName, filters: [{ name: "Word 문서", extensions: ["docx"] }] });
     if (!chosen) return;
     const path = /\.docx$/i.test(chosen) ? chosen : `${chosen}.docx`;
     try {
       const { buildDocx } = await import("../docx/buildDocx");
       const doc = bundle?.script === false ? null : exportDocument(source ? scriptLinesOf(source.script) : { titlePage: sessionRef.current.titlePage, lines: editor.getLines() });
       const bytes = await buildDocx(doc, bundle?.extras);
+      if (share) {
+        await saveExportOnDevice(
+          bytes,
+          fileName,
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "Word 문서",
+        );
+        return;
+      }
       await invoke("write_binary", bytes, { headers: { path: encodeURIComponent(path) } });
       if (bundle?.reveal) await invoke("reveal_in_finder", { path }).catch(() => {}); // 파일은 이미 저장했으니 Finder를 못 열어도 오류로 알리지 않는다
     } catch (error) {
@@ -1665,7 +1836,8 @@ export function useProject(
           } catch (error) {
             // 지워지거나 옮겨진 프로젝트는 목록에서 뺀다.
             writeRecents(readRecents().filter((p) => p !== path));
-            await showError("프로젝트를 열지 못했습니다. 목록에서 뺐습니다.", error);
+            if (await projectMissing(path)) await notifyMissingProject(path);
+            else await showError("프로젝트를 열지 못했습니다. 최근 목록에서 뺐습니다.", error);
           }
         });
       }
@@ -1845,7 +2017,12 @@ export function useProject(
       }
       if (!loadSettings().openLastProjectOnStart) return;
       const last = readLast();
-      if (last) openProjectAt(last.path, true).catch(() => rememberLast(null));
+      if (last)
+        openProjectAt(last.path, true).catch(async () => {
+          rememberLast(null);
+          // 마지막 프로젝트가 옮겨졌거나 지워졌으면 조용히 넘기지 않고 알려 준다
+          if (await projectMissing(last.path)) await notifyMissingProject(last.path);
+        });
     })();
     // 시작할 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -136,12 +136,43 @@ body {
 }
 
 .titlebar-path {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.titlebar-sep {
+  flex: none;
+  padding: 0 2px;
+  pointer-events: none;
+}
+
+/* 경로 칸: 누르면 그리로 간다 (프로젝트 = 저장된 폴더, 폴더 = 맨 위 문서, 문서 = 그 문서) */
+.titlebar-crumb {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+
+button.titlebar-crumb:hover {
+  background: var(--button-hover);
+  color: var(--ink);
+}
+
+.titlebar-crumb.plain {
   pointer-events: none;
 }
 
@@ -844,6 +875,21 @@ body {
   color: var(--ink);
 }
 
+/* 문서·3막 구조·통계 도움말: 여러 개를 · 없이 간격으로 나란히, 넘치면 뒤에서부터 잘림 */
+.status-hints {
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+.status-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.status-hint kbd {
+  margin-left: 0;
+}
+
 /* 요소 도움말: 처음 한 번만 알림. 원고 칸 오른쪽 위에 떠 있고 페이지 배치에는 끼어들지 않는다 */
 .pane-body-script {
   position: relative;
@@ -1071,4 +1117,72 @@ body {
 /* 펼침 메뉴(문서 양식, 사이드바 우클릭) 글씨는 사이드바 문서 이름과 같은 크기 */
 .tree-menu {
   font-size: 13px;
+}
+
+/* 도구 막대 ⋯ 메뉴 (창이 좁아 가려진 도구) */
+.tree-menu.toolbar-overflow-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar-overflow-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.toolbar-overflow-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tree-menu.toolbar-overflow-menu button.active {
+  color: var(--caret);
+}
+
+.tree-menu.toolbar-overflow-menu button.active:hover {
+  color: #fff;
+}
+
+/* 요소 도움말이 떠 있는 동안 커서가 알림 위로 비치지 않게.
+   그린 커서는 알림 아래로 두고, 아이패드·아이폰의 기본 커서(웹 글 위에 따로 그려짐)는 잠시 감춘다. */
+.app.tip-open .writing-tip {
+  z-index: 200;
+}
+
+html.touch .app.tip-open .paper .cm-content {
+  caret-color: transparent;
+}
+
+/* 헤더 프로젝트 이름 말풍선: 프로젝트 경로 */
+.path-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  word-break: break-all;
+  animation: path-tip-in 0.12s ease-out;
+}
+.path-tip-path {
+  font-weight: 600;
+}
+.path-tip-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+@keyframes path-tip-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
 }
