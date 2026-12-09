@@ -89,6 +89,9 @@ import {
   ScriptSelectionBar,
   PhoneMoreSheet,
   PhoneTabBar,
+  PHONE_TAB_ORDER,
+  usePhoneTabSwipe,
+  type PhoneTabStop,
   PhoneTopBar,
   useKeyboardInset,
   type PhoneTab,
@@ -1649,6 +1652,22 @@ function App() {
     );
   };
 
+  /** 아이폰 아래 탭 고르기 (탭을 누르거나 옆으로 쓸어 넘길 때) */
+  const pickPhoneTab = (tab: PhoneTab) => {
+    setSettingsOpen(false);
+    setPhoneList(tab === "list");
+    if (tab === "script") openTarget({ kind: "script" });
+    else if (tab === "stats") openTarget({ kind: "stats" });
+    else if (tab === "structure" && !isStructure) handleOpenOrCreateStructure();
+  };
+  const phoneTabNow: PhoneTabStop = settingsOpen ? "settings" : phoneList ? "list" : isStructure ? "structure" : "script";
+  usePhoneTabSwipe(IS_IPHONE && keyboardInset === 0, (step) => {
+    const next = PHONE_TAB_ORDER[PHONE_TAB_ORDER.indexOf(phoneTabNow) + step];
+    if (!next) return;
+    if (next === "settings") handleOpenSettings();
+    else pickPhoneTab(next);
+  });
+
   return (
     <div
       className={`app${focusMode ? " focus-mode" : ""}${!settings.showSceneNumbers ? " hide-scene-numbers" : ""}${project.scriptSettings?.sceneNumbers !== "both" ? " scene-numbers-left" : ""}${!settings.highlightCurrentLine ? " hide-current-line" : ""}${!settings.showWritingHints ? " hide-writing-hints" : ""}${IS_IPHONE ? (phoneView === "fit" ? " phone-fit" : " phone-paper") : ""}${IS_IPHONE && phoneList ? " phone-list" : ""}${IS_IPHONE && keyboardInset > 0 ? " phone-keyboard" : ""}${tip && settings.showWritingHints ? " tip-open" : ""}`}
@@ -2141,13 +2160,7 @@ function App() {
           current={phoneList ? "list" : focusedShown.kind === "stats" ? "stats" : isStructure ? "structure" : "script"}
           settingsOpen={settingsOpen}
           onSettings={() => (settingsOpen ? setSettingsOpen(false) : handleOpenSettings())}
-          onPick={(tab: PhoneTab) => {
-            setSettingsOpen(false);
-            setPhoneList(tab === "list");
-            if (tab === "script") openTarget({ kind: "script" });
-            else if (tab === "stats") openTarget({ kind: "stats" });
-            else if (tab === "structure" && !isStructure) handleOpenOrCreateStructure();
-          }}
+          onPick={pickPhoneTab}
         />
       )}
       {IS_IPHONE && isScript && !phoneList && editingText && keyboardInset > 0 && (

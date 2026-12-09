@@ -44,6 +44,8 @@ export function installSheetMotion() {
         if (node.classList.contains("sheet-leaving")) return;
         // 손가락으로 쓸어내려 이미 내려간 시트는 다시 그리지 않는다
         if (node.classList.contains("no-leave-motion")) return;
+        // 아이폰 설정은 탭처럼 바로 바뀐다 (내려가지 않음)
+        if (node.querySelector(".settings-mac")) return;
         // 화면에 붙어 있지 않던 것(이미 옮겨진 것)은 빼고, 지워진 바탕만
         if (node.isConnected) return;
         if (node.matches(LEAVING_SELECTOR)) showLeaving(node);

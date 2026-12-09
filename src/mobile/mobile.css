@@ -738,27 +738,37 @@ html.device-iphone .guide-tab-callout {
   display: none;
 }
 
-/* ---------- 아이폰 설정 창: 아래 탭 막대는 덮지 않고, 메뉴(화면·쓰기·저장)는 창 아래에 가로로 ---------- */
-/* 설정 창의 바탕은 아래 탭 막대 위에서 끝난다: 탭 막대가 그대로 보이고, 다른 탭을 누르면 설정이 닫힌다 */
+/* ---------- 아이폰 설정: 대화상자가 아니라 다른 탭처럼 화면 전체(위 상태 막대 ~ 아래 탭 막대)에 ---------- */
+/* 바탕은 아래 탭 막대 위에서 끝난다: 탭 막대가 그대로 보이고, 다른 탭을 누르거나 옆으로 쓸면 설정이 닫힌다 */
 html.device-iphone .dialog-backdrop:has(.settings-mac) {
   bottom: calc(52px + env(safe-area-inset-bottom, 0px));
-  padding-bottom: 0;
+  padding: env(safe-area-inset-top, 0px) 0 0;
+  background: var(--chrome);
+  align-items: stretch;
 }
 
-html.device-iphone .settings-mac {
+html.device-iphone .dialog-backdrop .settings-mac.settings-mac {
   flex-direction: column;
-  width: calc(100vw - 16px) !important;
-  height: calc(100dvh - 60px - 52px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100% !important;
   max-height: none !important;
   transform: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* 탭이라 닫기(×)는 없다 */
+html.device-iphone .settings-mac .settings-close {
+  display: none;
 }
 
 html.device-iphone .settings-mac .settings-nav {
-  order: 2;
   flex: none;
-  padding: 8px 10px 10px;
+  padding: 10px 10px 8px;
   border-right: 0;
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 html.device-iphone .settings-mac .settings-nav-title {
@@ -831,6 +841,15 @@ html.device-iphone .settings-mac .settings-row-label {
   html.device-iphone .dialog-backdrop > *,
   html.device-iphone .guide-dialog-backdrop > * {
     animation: phone-slide-up 0.38s cubic-bezier(0.2, 0.85, 0.25, 1);
+  }
+
+  /* 설정은 탭처럼: 올라오지 않고 살짝 나타난다 */
+  html.device-iphone .dialog-backdrop:has(.settings-mac) {
+    animation: phone-screen-in 0.22s ease-out;
+  }
+
+  html.device-iphone .dialog-backdrop > .settings-mac {
+    animation: none;
   }
 
   html.device-iphone .sheet-leaving {

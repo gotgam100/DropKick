@@ -364,6 +364,77 @@ export function PhoneMoreSheet({
   );
 }
 
+/** 아래 탭 순서 (옆으로 쓸어 넘길 때) */
+export const PHONE_TAB_ORDER = ["script", "list", "structure", "settings"] as const;
+export type PhoneTabStop = (typeof PHONE_TAB_ORDER)[number];
+
+/** 옆으로 쓸어 넘기는 기준: 이만큼 가로로, 세로보다 두 배 넘게, 짧은 시간 안에 */
+const TAB_SWIPE_PX = 60;
+const TAB_SWIPE_MS = 600;
+
+/** 손가락 아래에 옆으로 스크롤되는 칸이 있으면 그 칸을 스크롤하게 두고 탭은 넘기지 않는다 */
+function insideHorizontalScroller(el: Element | null): boolean {
+  for (let node = el; node && node !== document.body; node = node.parentElement) {
+    if (node.scrollWidth > node.clientWidth + 1) {
+      const ox = getComputedStyle(node).overflowX;
+      if (ox === "auto" || ox === "scroll") return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 아이폰: 화면을 좌우로 쓸어 아래 탭(원고·목록·3막 구조·설정)을 옮긴다.
+ * 왼쪽으로 쓸면 다음 탭, 오른쪽으로 쓸면 앞 탭. 글을 쓰는 중(키보드), 시트·대화상자, 비트 끌기,
+ * 글 고르기, 옆으로 스크롤되는 칸 안에서는 하지 않는다.
+ */
+export function usePhoneTabSwipe(enabled: boolean, onSwipe: (step: 1 | -1) => void) {
+  const latest = useRef({ enabled, onSwipe });
+  latest.current = { enabled, onSwipe };
+  useEffect(() => {
+    let start: { x: number; y: number; t: number } | null = null;
+    const blocked = (target: EventTarget | null) => {
+      const el = target instanceof Element ? target : null;
+      if (!el) return true;
+      if (el.closest(".phone-sheet-backdrop, .beat-bar, .beat-chip, .phone-elements, input, textarea, select")) return true;
+      const dialog = el.closest(".dialog-backdrop, .guide-dialog-backdrop");
+      if (dialog && !dialog.querySelector(".settings-mac")) return true;
+      if (document.querySelector(".beat-drag-ghost, .dialog-backdrop:not(:has(.settings-mac)), .guide-dialog-backdrop, .phone-sheet-backdrop")) return true;
+      return insideHorizontalScroller(el);
+    };
+    const onStart = (e: TouchEvent) => {
+      start = null;
+      if (!latest.current.enabled || e.touches.length !== 1 || blocked(e.target)) return;
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now() };
+    };
+    const onEnd = (e: TouchEvent) => {
+      const s = start;
+      start = null;
+      if (!s || !latest.current.enabled) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - s.x;
+      const dy = t.clientY - s.y;
+      if (performance.now() - s.t > TAB_SWIPE_MS) return;
+      if (Math.abs(dx) < TAB_SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 2) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      latest.current.onSwipe(dx < 0 ? 1 : -1);
+    };
+    const onCancel = () => {
+      start = null;
+    };
+    document.addEventListener("touchstart", onStart, { passive: true, capture: true });
+    document.addEventListener("touchend", onEnd, { passive: true, capture: true });
+    document.addEventListener("touchcancel", onCancel, { passive: true, capture: true });
+    return () => {
+      document.removeEventListener("touchstart", onStart, { capture: true });
+      document.removeEventListener("touchend", onEnd, { capture: true });
+      document.removeEventListener("touchcancel", onCancel, { capture: true });
+    };
+  }, []);
+}
+
 /** 끌어내리면 닫히는 기준: 이만큼(px) 내리거나, 빠르게 휙 내리면 */
 const SWIPE_CLOSE_PX = 90;
 const SWIPE_CLOSE_SPEED = 0.6; // px/ms

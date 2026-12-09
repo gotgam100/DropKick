@@ -246,3 +246,5 @@ cp target/aarch64-apple-ios-sim/debug/libdropkick_lib.a gen/apple/Externals/arm6
 - **아이폰 문구**: ⌘ 단축키·Tab·우클릭 안내는 아이폰에서 빼거나 "꾹 눌러"로 바꾼다(⏎는 키보드에 있어 둔다).
 - **하단 명대사 없음**: 아이폰·아이패드판에는 푸터 명대사와 설정의 "하단 명대사"·"나만의 명대사"가 없다. iOS로 빌드할 때(`TAURI_ENV_PLATFORM=ios`, `tauri ios build`가 넘김) `__IOS_BUILD__`로 명대사 목록이 앱에서 빠진다. 손으로 화면을 빌드할 때는 `TAURI_ENV_PLATFORM=ios npm run build`.
 - **이용약관 및 정책**: 아이폰 ⋯ 시트 맨 아래, 아이패드 파일 메뉴의 DropKick 정보 아래. Safari로 `POLICY_URL`(`MobileChrome.tsx`)을 연다.
+- **아이폰 설정은 탭**: 대화상자가 아니라 위 상태 막대~아래 탭 막대를 채우는 화면(닫기 × 없음, 메뉴 화면·쓰기·저장은 위). 다른 탭을 누르거나 옆으로 쓸면 닫힌다.
+- **아이폰 탭 쓸어 넘기기**: 화면을 왼쪽으로 쓸면 다음 탭, 오른쪽이면 앞 탭(원고 → 목록 → 3막 구조 → 설정, `usePhoneTabSwipe`). 키보드가 떠 있거나 시트·대화상자·비트 끌기·글 고르기 중, 옆으로 스크롤되는 칸 안에서는 넘기지 않는다. ⋯ 시트는 쓸어내리면 닫힌다(`useSwipeToClose`).
