@@ -1,0 +1,63 @@
+/* DropKick 정책 페이지 (GitHub Pages, docs/) */
+:root {
+  --bg: #f6f4f1;
+  --card: #ffffff;
+  --ink: #26221f;
+  --sub: #6f6a65;
+  --line: #e6e1db;
+  --accent: #d4472b;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1b1a;
+    --card: #262523;
+    --ink: #ece8e3;
+    --sub: #a39d96;
+    --line: #3a3835;
+    --accent: #ff7a5c;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.75 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+  -webkit-text-size-adjust: 100%;
+}
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 56px; }
+a { color: var(--accent); }
+.back { display: inline-block; margin-bottom: 20px; font-weight: 600; text-decoration: none; }
+.brand { display: flex; align-items: center; gap: 14px; margin: 8px 0 28px; }
+.brand img { width: 64px; height: 64px; border-radius: 15px; }
+.brand h1 { margin: 0; font-size: 28px; }
+.brand p { margin: 0; color: var(--sub); }
+h1 { font-size: 26px; line-height: 1.35; margin: 0 0 6px; }
+h2 { font-size: 18px; margin: 32px 0 8px; }
+h3 { font-size: 16px; margin: 20px 0 4px; }
+.date { color: var(--sub); font-size: 14px; margin: 0 0 24px; }
+.card { background: var(--card); border-radius: 14px; padding: 6px 22px 22px; margin-top: 8px; }
+.card > :first-child { margin-top: 16px; }
+ul { padding-left: 1.2em; }
+li { margin: 4px 0; }
+.group-title { color: var(--sub); font-size: 13px; font-weight: 700; margin: 28px 0 8px 4px; }
+.links { background: var(--card); border-radius: 14px; overflow: hidden; }
+.links a {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 15px 20px; color: var(--ink); text-decoration: none; border-top: 1px solid var(--line);
+}
+.links a:first-child { border-top: 0; }
+.links a span { color: var(--sub); font-size: 14px; }
+.links a::after { content: "→"; color: var(--accent); margin-left: auto; }
+.links a:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.qa { border-top: 1px solid var(--line); padding: 4px 0 6px; }
+.qa:first-of-type { border-top: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 7px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+th { color: var(--sub); font-weight: 600; border-top: 0; }
+footer { margin-top: 40px; color: var(--sub); font-size: 13px; text-align: center; }
+footer a { color: var(--sub); }
+.links a span { white-space: nowrap; }
+@media (max-width: 420px) { .links a span { display: none; } }
