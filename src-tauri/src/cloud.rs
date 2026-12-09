@@ -104,7 +104,7 @@ pub fn list_projects(folder: String) -> Vec<ProjectEntry> {
             modified,
         });
     }
-    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out.sort_by_key(|e| std::cmp::Reverse(e.modified));
     out
 }
 

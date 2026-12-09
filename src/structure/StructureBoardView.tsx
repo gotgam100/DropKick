@@ -16,7 +16,6 @@ import {
   cleanSceneHeading,
   createCustomBeatCard,
   createDefaultStructureBoard,
-  editBeatRange,
   fitChipCount,
   layoutBeats,
   parseStructureBoard,
@@ -26,11 +25,11 @@ import {
   serializeStructureBoard,
   unplaceBeat,
   type BeatCardState,
-  type BeatRangeEdit,
   type LaneItem,
   type StructureBoardData,
 } from "./structureModel";
 import { Info } from "../settings/settingsUi";
+import { invoke } from "@tauri-apps/api/core";
 import { IS_IPHONE, IS_TOUCH_DEVICE } from "../platform";
 import { BEAT_EXAMPLES, EXAMPLE_FILMS, PHASE_GUIDES, STRUCTURE_INFO } from "./beatExamples";
 
@@ -414,10 +413,14 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
       return r ? [{ id: beat.id, start: r[0], end: r[1], side: beat.side }] : [];
     });
 
+  // 손가락으로 꾹 누르는 중인 비트 (살짝 눌린 모양)
+  const [pressing, setPressing] = useState<string | null>(null);
+
   // 끌기: 6px 넘게 움직여야 시작한다. 버튼이 떼어진 채 움직이면(탭 보정) 끝낸다.
   const startPress = (e: ReactPointerEvent, press: Press) => {
     if (e.button !== 0) return;
-    if (e.pointerType === "touch") return holdThenPress(e, press);
+    // 손가락: 고른 막대의 위·아래 손잡이는 바로 늘이기·줄이기, 그 밖(막대 가운데·칩)은 꾹 눌러야 옮기기
+    if (e.pointerType === "touch" && press.kind !== "resize") return holdThenPress(e, press);
     e.preventDefault();
     runPress(press, false);
   };
@@ -430,7 +433,8 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
       setSelectedPhase(null);
     } else {
       setPicked(null);
-      setSelectedId(press.beatId);
+      // 이미 고른 막대(손잡이가 보이는 상태)를 한 번 더 누르면 고르기를 푼다
+      setSelectedId(press.kind === "move" && selectedId === press.beatId ? null : press.beatId);
     }
   };
 
@@ -439,7 +443,9 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
     const id = e.pointerId;
     const x0 = e.clientX;
     const y0 = e.clientY;
+    setPressing(press.beatId);
     const cleanup = () => {
+      setPressing(null);
       window.clearTimeout(timer);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -455,6 +461,8 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
     };
     const timer = window.setTimeout(() => {
       cleanup();
+      // 들어 올렸다는 느낌: 아이폰은 짧은 진동(아이패드·맥은 진동 장치가 없어 화면 효과만)
+      void invoke("haptic_tap").catch(() => {});
       // 들어 올린 것을 바로 보여 준다
       setDrag({ press: { ...press, x: x0, y: y0 }, x: x0, y: y0, over: null, preview: null, side: null, blocked: false });
       runPress({ ...press, x: x0, y: y0 }, true);
@@ -508,7 +516,7 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
       stop();
       if (!current) {
         if (touch) tapPress(press);
-        else setSelectedId(press.beatId);
+        else setSelectedId(press.kind === "move" && selectedId === press.beatId ? null : press.beatId);
         return;
       }
       // 끌기를 마치면 펼쳐 둔 "+N" 목록은 닫는다 (남은 비트가 바뀌어 엉뚱하게 다시 열리지 않게)
@@ -538,28 +546,6 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
     updateBoard(() => next);
     setPicked(null);
     setSelectedId(beatId);
-  };
-
-  /** 비트 설명 칸의 ▲▼·왼쪽/오른쪽 (아이패드·아이폰) */
-  const editRange = (beatId: string, edit: BeatRangeEdit) => {
-    const range = ranges.get(beatId);
-    if (!range) return;
-    const nextRange = editBeatRange(range, edit, validScenes.length - 1);
-    if (!nextRange) return;
-    const next = placeBeat(board, beatId, validScenes[nextRange[0]], validScenes[nextRange[1]]);
-    if (!beatLayoutAllowed(placedItems(next))) {
-      setNotice("여기에는 놓을 수 없어요 (칸은 반쪽까지만 나눠요)");
-      return;
-    }
-    updateBoard(() => next);
-  };
-  const setSide = (beatId: string, side: "left" | "right") => {
-    const next = claimBeatSide(board, placedItems(board), beatId, side);
-    if (!beatLayoutAllowed(placedItems(next))) {
-      setNotice("여기에는 놓을 수 없어요 (칸은 반쪽까지만 나눠요)");
-      return;
-    }
-    updateBoard(() => next);
   };
 
   // 끄는 중에는 새 구간·새 자리를 미리 보여 준다 (칩을 끄는 중이면 놓일 자리에 점선 막대)
@@ -718,7 +704,7 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
     <button
       key={b.id}
       type="button"
-      className={`beat-chip phase-${phaseOfBeat.get(b.id)}${drag?.press.beatId === b.id ? " dragging" : ""}${picked === b.id ? " picked" : ""}`}
+      className={`beat-chip phase-${phaseOfBeat.get(b.id)}${pressing === b.id ? " pressing" : ""}${drag?.press.beatId === b.id ? " dragging" : ""}${picked === b.id ? " picked" : ""}`}
       title={IS_TOUCH_DEVICE ? `${b.title} — 눌러서 고른 뒤 씬을 누르거나, 꾹 눌러 끌어 놓으세요` : `${b.title} — 끌어서 씬 옆에 놓으세요`}
       data-no-longpress
       onPointerDown={(e) =>
@@ -939,7 +925,7 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
                   ? " — 막을 정하지 않은 씬에 놓였어요. 원고에서 #으로 막을 정해 주세요"
                   : ` — ${PHASE_LABEL[phase]} 비트인데 다른 막에 놓였어요`;
                 const range = ranges.get(id) ?? [start, start];
-                const cls = `beat-bar phase-${phase}${ghost ? " ghost" : ""}${!ghost && selectedId === id ? " selected" : ""}${!ghost && drag?.press.beatId === id ? " dragging" : ""}`;
+                const cls = `beat-bar phase-${phase}${ghost ? " ghost" : ""}${!ghost && selectedId === id ? " selected" : ""}${!ghost && drag?.press.beatId === id ? " dragging" : ""}${!ghost && pressing === id ? " pressing" : ""}${!ghost && IS_TOUCH_DEVICE && drag?.press.beatId === id && drag.press.kind === "move" ? " lifted" : ""}`;
                 const grip = (edge: "start" | "end") => (
                   <span
                     data-no-longpress
@@ -1068,20 +1054,6 @@ export function StructureBoardView({ text, scenes, sections, runtimeMinutes, onC
             >
               ×
             </button>
-          )}
-          {selected && IS_TOUCH_DEVICE && (
-            <BeatPlaceControls
-              range={ranges.get(selected.id) ?? null}
-              scenes={validScenes}
-              side={selected.side ?? "right"}
-              onEdit={(edit) => editRange(selected.id, edit)}
-              onSide={(side) => setSide(selected.id, side)}
-              onRemove={() => updateBoard((prev) => unplaceBeat(prev, selected.id))}
-              onPick={() => {
-                setPicked(selected.id);
-                setSelectedId(null);
-              }}
-            />
           )}
           {selected ? (
             <BeatDetail
@@ -1304,75 +1276,3 @@ function PhaseDetail({
   );
 }
 
-/** 아이패드·아이폰: 비트 설명 칸 위의 구간 버튼 (끌기 대신 한 씬씩) */
-function BeatPlaceControls({
-  range,
-  scenes,
-  side,
-  onEdit,
-  onSide,
-  onRemove,
-  onPick,
-}: {
-  range: [number, number] | null;
-  scenes: SceneSummary[];
-  side: "left" | "right";
-  onEdit: (edit: BeatRangeEdit) => void;
-  onSide: (side: "left" | "right") => void;
-  onRemove: () => void;
-  onPick: () => void;
-}) {
-  if (!range) {
-    return (
-      <div className="beat-place-controls">
-        <button type="button" className="beat-place-pick" onClick={onPick}>
-          놓을 씬 고르기
-        </button>
-      </div>
-    );
-  }
-  const last = scenes.length - 1;
-  const label = (i: number) => `${scenes[i]?.number ?? ""}. ${cleanSceneHeading(scenes[i]?.heading ?? "") || "장소 미정"}`;
-  const can = (edit: BeatRangeEdit) => editBeatRange(range, edit, last) !== null;
-  const step = (edit: BeatRangeEdit, text: string, title: string) => (
-    <button type="button" className="beat-step" title={title} aria-label={title} disabled={!can(edit)} onClick={() => onEdit(edit)}>
-      {text}
-    </button>
-  );
-  return (
-    <div className="beat-place-controls">
-      <div className="beat-place-row">
-        <span className="beat-place-name">시작</span>
-        <span className="beat-place-scene">{label(range[0])}</span>
-        {step("start-up", "▲", "시작을 앞 씬으로")}
-        {step("start-down", "▼", "시작을 뒤 씬으로")}
-      </div>
-      <div className="beat-place-row">
-        <span className="beat-place-name">끝</span>
-        <span className="beat-place-scene">{label(range[1])}</span>
-        {step("end-up", "▲", "끝을 앞 씬으로")}
-        {step("end-down", "▼", "끝을 뒤 씬으로")}
-      </div>
-      <div className="beat-place-row">
-        <span className="beat-place-name">옮기기</span>
-        <span className="beat-place-scene muted">구간째 한 씬씩</span>
-        {step("move-up", "▲", "구간째 앞 씬으로")}
-        {step("move-down", "▼", "구간째 뒤 씬으로")}
-      </div>
-      <div className="beat-place-row">
-        <span className="beat-place-name">자리</span>
-        <span className="beat-place-seg">
-          <button type="button" className={side === "left" ? "on" : ""} onClick={() => onSide("left")}>
-            왼쪽
-          </button>
-          <button type="button" className={side === "right" ? "on" : ""} onClick={() => onSide("right")}>
-            오른쪽
-          </button>
-        </span>
-        <button type="button" className="beat-place-remove" onClick={onRemove}>
-          빼기
-        </button>
-      </div>
-    </div>
-  );
-}

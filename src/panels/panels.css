@@ -6979,96 +6979,23 @@ textarea.settings-input {
 }
 
 /* 비트 설명 칸 위: 시작·끝 ▲▼, 옮기기, 왼쪽·오른쪽, 빼기 */
-.beat-place-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-}
 
-.beat-place-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  font-size: 13px;
-}
 
-.beat-place-name {
-  flex: none;
-  width: 44px;
-  color: var(--muted);
-  font-weight: 600;
-}
 
-.beat-place-scene {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 
-.beat-place-scene.muted {
-  color: var(--muted);
-}
 
 .beat-step,
-.beat-place-remove,
-.beat-place-pick,
-.beat-place-seg button {
-  flex: none;
-  height: 34px;
-  min-width: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--chrome);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-}
 
 .beat-step:disabled {
   opacity: 0.35;
 }
 
-.beat-place-seg {
-  flex: 1;
-  display: flex;
-}
 
-.beat-place-seg button {
-  flex: 1;
-  border-radius: 0;
-}
 
-.beat-place-seg button:first-child {
-  border-radius: 8px 0 0 8px;
-}
 
-.beat-place-seg button:last-child {
-  border-left: 0;
-  border-radius: 0 8px 8px 0;
-}
 
-.beat-place-seg button.on {
-  background: var(--caret);
-  border-color: var(--caret);
-  color: #fff;
-}
 
-.beat-place-remove {
-  color: var(--caret);
-}
 
-.beat-place-pick {
-  width: 100%;
-  color: var(--caret);
-}
 
 .beat-detail-close {
   display: none;
@@ -7081,8 +7008,72 @@ html.touch .beat-chip-more {
   font-size: 12.5px;
 }
 
+/* 손가락: 막대 가운데를 꾹 누르면 옮기기, 늘이기·줄이기는 막대를 눌러 고른 뒤 위·아래에 나오는 손잡이로.
+   (가장자리 몇 px로 가르면 옮기기와 늘이기가 헷갈렸다) */
 html.touch .beat-bar-grip {
-  height: 10px;
+  display: none;
+}
+
+html.touch .beat-bar.selected {
+  overflow: visible;
+  z-index: 5 !important;
+}
+
+html.touch .beat-bar.selected .beat-bar-grip {
+  display: block;
+  left: 50%;
+  right: auto;
+  width: 56px;
+  height: 26px;
+  margin-left: -28px;
+  touch-action: none;
+}
+
+html.touch .beat-bar.selected .beat-bar-grip.start {
+  top: -14px;
+}
+
+html.touch .beat-bar.selected .beat-bar-grip.end {
+  bottom: -14px;
+}
+
+/* 손잡이 모양: 막 색 알약 + 흰 테두리 */
+html.touch .beat-bar-grip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 4px;
+  margin: -2px 0 0 -15px;
+  border-radius: 2px;
+  background: var(--phase);
+  box-shadow: 0 0 0 1.5px var(--paper), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* 꾹 누르는 동안 살짝 눌린 모양, 들어 올리면 톡 튀어 오름 */
+.beat-bar.pressing,
+.beat-chip.pressing {
+  transform: scale(0.95);
+  filter: brightness(0.94);
+  transition: transform 0.25s ease-out, filter 0.25s ease-out;
+}
+
+.beat-bar.lifted {
+  animation: beat-lift 0.22s ease-out;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+@keyframes beat-lift {
+  0% { transform: scale(0.95); }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beat-bar.lifted {
+    animation: none;
+  }
 }
 
 /* 아이폰: 화면이 420px보다 좁아도 씬 목록·막대가 잘리지 않게, 설명 칸은 아래에서 올라오는 시트로 */
@@ -7222,4 +7213,9 @@ html.device-iphone .beat-pick-dash {
   .about-dialog.about-shake {
     animation: none;
   }
+}
+
+/* 손가락으로 비트 칩을 들어 올리면 끌리는 칩도 톡 튀어 오른다 */
+html.touch .beat-drag-ghost {
+  animation: beat-lift 0.22s ease-out;
 }

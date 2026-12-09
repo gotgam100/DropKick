@@ -860,7 +860,9 @@ dependencies = [
 name = "dropkick"
 version = "0.8.2"
 dependencies = [
+ "objc2",
  "objc2-foundation",
+ "objc2-ui-kit",
  "serde",
  "serde_json",
  "tauri",

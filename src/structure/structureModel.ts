@@ -668,33 +668,3 @@ export function fitChipCount(widths: number[], available: number, gap: number, m
   return count;
 }
 
-/** 아이패드·아이폰 비트 설명 칸의 ▲▼ 버튼: 시작·끝을 한 씬씩, 또는 구간째 한 씬씩 옮긴다 ("위" = 앞 씬) */
-export type BeatRangeEdit = "start-up" | "start-down" | "end-up" | "end-down" | "move-up" | "move-down";
-
-/** 버튼 하나를 누른 뒤의 구간 (씬 순서 번호). 더 갈 수 없으면 null */
-export function editBeatRange(range: [number, number], edit: BeatRangeEdit, last: number): [number, number] | null {
-  const [s, e] = range;
-  let next: [number, number];
-  switch (edit) {
-    case "start-up":
-      next = [s - 1, e];
-      break;
-    case "start-down":
-      next = [s + 1, e];
-      break;
-    case "end-up":
-      next = [s, e - 1];
-      break;
-    case "end-down":
-      next = [s, e + 1];
-      break;
-    case "move-up":
-      next = [s - 1, e - 1];
-      break;
-    case "move-down":
-      next = [s + 1, e + 1];
-      break;
-  }
-  if (next[0] < 0 || next[1] > last || next[0] > next[1]) return null;
-  return next;
-}

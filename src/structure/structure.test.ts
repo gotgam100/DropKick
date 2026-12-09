@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { SceneSummary } from "../analysis/analyze";
 import { planFiles } from "../project/tree";
 import {
-  editBeatRange,
   fitChipCount,
   SAVE_THE_CAT_BEATS,
   beatRangeIndex,
@@ -342,25 +341,3 @@ describe("비트 영화 예시", () => {
   });
 });
 
-describe("editBeatRange (아이패드·아이폰 ▲▼ 버튼)", () => {
-  it("시작·끝을 한 씬씩 늘리고 줄인다", () => {
-    expect(editBeatRange([2, 4], "start-up", 9)).toEqual([1, 4]);
-    expect(editBeatRange([2, 4], "start-down", 9)).toEqual([3, 4]);
-    expect(editBeatRange([2, 4], "end-up", 9)).toEqual([2, 3]);
-    expect(editBeatRange([2, 4], "end-down", 9)).toEqual([2, 5]);
-  });
-
-  it("구간째 한 씬씩 옮긴다", () => {
-    expect(editBeatRange([2, 4], "move-up", 9)).toEqual([1, 3]);
-    expect(editBeatRange([2, 4], "move-down", 9)).toEqual([3, 5]);
-  });
-
-  it("처음·끝 씬을 넘거나 시작이 끝을 넘으면 null", () => {
-    expect(editBeatRange([0, 3], "start-up", 9)).toBeNull();
-    expect(editBeatRange([0, 3], "move-up", 9)).toBeNull();
-    expect(editBeatRange([5, 9], "end-down", 9)).toBeNull();
-    expect(editBeatRange([5, 9], "move-down", 9)).toBeNull();
-    expect(editBeatRange([4, 4], "start-down", 9)).toBeNull();
-    expect(editBeatRange([4, 4], "end-up", 9)).toBeNull();
-  });
-});

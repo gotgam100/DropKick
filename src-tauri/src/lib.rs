@@ -17,6 +17,25 @@ use tauri::{AppHandle, Emitter, Manager};
 #[derive(Default)]
 struct PendingOpens(Mutex<Vec<String>>);
 
+/// 짧은 진동(햅틱): 아이폰에서 3막 구조 비트를 꾹 눌러 들어 올릴 때. 맥·아이패드(진동 장치 없음)에서는 아무 일도 없다.
+#[tauri::command]
+fn haptic_tap(app: AppHandle) {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = app.run_on_main_thread(|| {
+            use objc2::MainThreadMarker;
+            use objc2_ui_kit::{UIImpactFeedbackGenerator, UIImpactFeedbackStyle};
+            let Some(mtm) = MainThreadMarker::new() else { return };
+            // iOS 17.5부터 보기(view)를 함께 주는 방식을 권하지만, 이 앱은 최소 버전이 더 낮아 예전 방식을 쓴다
+            #[allow(deprecated)]
+            let generator = UIImpactFeedbackGenerator::initWithStyle(mtm.alloc(), UIImpactFeedbackStyle::Medium);
+            generator.impactOccurred();
+        });
+    }
+    #[cfg(not(target_os = "ios"))]
+    let _ = app;
+}
+
 /// 화면이 시작할 때 아직 열지 않은 프로젝트 경로를 가져간다.
 #[tauri::command]
 fn take_pending_opens(state: tauri::State<PendingOpens>) -> Vec<String> {
@@ -75,7 +94,7 @@ fn write_binary(request: tauri::ipc::Request) -> Result<(), String> {
         .headers()
         .get("path")
         .and_then(|v| v.to_str().ok())
-        .map(|v| percent_decode(v))
+        .map(percent_decode)
         .ok_or("저장할 위치가 없습니다.")?;
     let target = PathBuf::from(&path);
     let dir = target.parent().unwrap_or(Path::new("."));
@@ -149,14 +168,14 @@ fn list_files(root: String) -> Result<Vec<String>, String> {
             let path = entry.path();
             if file_type.is_dir() {
                 walk(base, &path, depth + 1, out)?;
-            } else if file_type.is_file() {
-                if let Ok(rel) = path.strip_prefix(base) {
-                    let parts: Vec<String> = rel
-                        .components()
-                        .map(|c| c.as_os_str().to_string_lossy().to_string())
-                        .collect();
-                    out.push(parts.join("/"));
-                }
+            } else if file_type.is_file()
+                && let Ok(rel) = path.strip_prefix(base)
+            {
+                let parts: Vec<String> = rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().to_string())
+                    .collect();
+                out.push(parts.join("/"));
             }
             if out.len() >= MAX_LISTED_FILES {
                 break;
@@ -282,10 +301,10 @@ fn reveal_in_finder(app: AppHandle, path: String) -> Result<(), String> {
                 _ => format!("%{b:02X}"),
             })
             .collect();
-        return app
+        app
             .opener()
             .open_url(format!("shareddocuments://{encoded}"), None::<&str>)
-            .map_err(|e| format!("파일 앱을 열 수 없습니다: {e}"));
+            .map_err(|e| format!("파일 앱을 열 수 없습니다: {e}"))
     }
     #[cfg(desktop)]
     std::process::Command::new("open")
@@ -393,7 +412,7 @@ fn save_export(request: tauri::ipc::Request) -> Result<String, String> {
         .headers()
         .get("name")
         .and_then(|v| v.to_str().ok())
-        .map(|v| percent_decode(v))
+        .map(percent_decode)
         .ok_or("파일 이름이 없습니다.")?;
     // 경로 기호가 섞이지 않게 이름만 쓴다
     let name: String = name.chars().map(|c| if c == '/' || c == ':' { '-' } else { c }).collect();
@@ -710,6 +729,7 @@ pub fn run() {
         });
     builder
         .invoke_handler(tauri::generate_handler![
+            haptic_tap,
             read_script,
             read_binary,
             write_script,
