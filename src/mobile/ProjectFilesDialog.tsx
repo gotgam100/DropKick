@@ -85,7 +85,7 @@ export function ProjectFilesDialog() {
   const listGroup = (title: string, entries: Entry[]) => (
     <Group title={title}>
       {entries.length === 0 ? (
-        <Row label="프로젝트가 없습니다" />
+        <Row label={<span className="muted">프로젝트가 없습니다</span>} />
       ) : (
         entries.map((e) => (
           <button key={e.path} type="button" className="settings-row project-pick-row" onClick={() => finish(e.path)}>
@@ -118,47 +118,48 @@ export function ProjectFilesDialog() {
         }}
       >
         <h2>{request.mode === "open" ? "프로젝트 열기" : request.title}</h2>
-        {!lists ? (
-          <p className="dialog-hint">불러오는 중…</p>
-        ) : (
-          <>
-            {!folders.cloud && (
-              <p className="dialog-hint">
-                {request.mode === "open" ? "iCloud Drive를 쓸 수 없어서 이 기기의 프로젝트만 보여요." : "iCloud Drive를 쓸 수 없어서 이 기기에만 저장해요."} 맥과 함께 쓰려면 설정 앱 › Apple 계정 › iCloud에서 iCloud Drive를 켜 주세요.
-              </p>
-            )}
-            <div className="dialog-groups">
-              {request.mode === "open" ? (
-                <>
-                  {folders.cloud && listGroup("iCloud Drive › DropKick", lists.cloud)}
-                  {listGroup(`이 기기 (${DEVICE_LABEL})`, lists.device)}
-                </>
-              ) : (
-                <>
-                  <Group>
-                    <Row label="이름">
-                      <input
-                        className="settings-input dialog-row-input"
-                        aria-label="프로젝트 이름"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                      />
-                    </Row>
-                  </Group>
-                  <Group title="저장할 곳">
-                    {folders.cloud && (
-                      <Choice checked={place === "cloud"} onSelect={() => setPlace("cloud")}>
-                        iCloud Drive › DropKick
-                      </Choice>
-                    )}
-                    <Choice checked={place === "device"} onSelect={() => setPlace("device")}>
-                      이 기기에만 ({DEVICE_LABEL})
-                    </Choice>
-                  </Group>
-                </>
-              )}
-            </div>
-          </>
+        <p className="dialog-hint">
+          {request.mode === "open" ? "열 프로젝트를 누르세요." : "프로젝트 이름과 저장할 곳을 정해 주세요."}
+        </p>
+        <div className="dialog-groups">
+          {!lists ? (
+            <Group>
+              <Row label={<span className="muted">불러오는 중…</span>} />
+            </Group>
+          ) : request.mode === "open" ? (
+            <>
+              {folders.cloud && listGroup("iCloud Drive › DropKick", lists.cloud)}
+              {listGroup(`이 기기 (${DEVICE_LABEL})`, lists.device)}
+            </>
+          ) : (
+            <>
+              <Group>
+                <Row label="이름">
+                  <input
+                    className="settings-input dialog-row-input"
+                    aria-label="프로젝트 이름"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </Row>
+              </Group>
+              <Group title="저장할 곳">
+                {folders.cloud && (
+                  <Choice checked={place === "cloud"} onSelect={() => setPlace("cloud")}>
+                    iCloud Drive › DropKick
+                  </Choice>
+                )}
+                <Choice checked={place === "device"} onSelect={() => setPlace("device")}>
+                  이 기기에만 ({DEVICE_LABEL})
+                </Choice>
+              </Group>
+            </>
+          )}
+        </div>
+        {lists && !folders.cloud && (
+          <p className="dialog-hint dialog-hint-after">
+            {request.mode === "open" ? "iCloud Drive를 쓸 수 없어서 이 기기의 프로젝트만 보여요." : "iCloud Drive를 쓸 수 없어서 이 기기에만 저장해요."} 맥과 함께 쓰려면 설정 앱 › Apple 계정 › iCloud에서 iCloud Drive를 켜 주세요.
+          </p>
         )}
         <div className="dialog-actions">
           <button type="button" onClick={() => finish(null)}>

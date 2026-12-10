@@ -709,15 +709,6 @@ html.touch textarea {
   background: var(--hover, rgba(127, 127, 127, 0.12));
 }
 
-/* 프로젝트 열기·저장 창: 제목과 아래 글 사이를 넉넉하게 (다른 대화상자와 같은 카드 모양) */
-.dialog.project-files-dialog h2 {
-  margin-bottom: 12px;
-}
-
-.dialog.project-files-dialog .dialog-hint {
-  margin-bottom: 18px;
-}
-
 /* 폰 맞춤: 현재 줄 요소 이름표는 종이 왼쪽 여백(-1.4in)이 없어서 화면 밖으로 나갔다.
    왼쪽 40px 칸 안에 작게 둔다. 씬헤딩 줄은 그 칸에 씬 번호가 있어서 이름표를 숨긴다. */
 .app.phone-fit .paper .cm-line.sl-current:not(.sl-act):not(.sl-chapter):not(.sl-synopsis)::before {
@@ -870,4 +861,29 @@ html.device-iphone .settings-mac .settings-row-label {
   html.device-iphone .app.phone-list .sidebar {
     animation: phone-screen-in 0.22s ease-out;
   }
+}
+
+/* ---------- 아이폰 일반 문서: 종이 바깥 여백·안쪽 여백을 줄여 폰 폭을 글에 쓴다 ---------- */
+html.device-iphone .text-desk {
+  padding: 0;
+  background: var(--paper);
+}
+
+html.device-iphone .text-page {
+  max-width: none;
+  min-height: 100%;
+  padding: 16px 18px 48px;
+  box-shadow: none;
+  border-radius: 0;
+  zoom: 1 !important;
+}
+
+html.device-iphone .text-desk .character-info {
+  max-width: none;
+  margin: 8px 10px 0;
+}
+
+/* 프로젝트 저장·열기 창: 빈 목록·불러오는 중은 흐리게 */
+.project-files-dialog .muted {
+  color: var(--muted);
 }
