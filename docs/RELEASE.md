@@ -58,6 +58,20 @@ APPLE_SIGNING_IDENTITY="Developer ID Application: 이름 (팀ID)" ./scripts/rele
 - 결과: `src-tauri/target/universal-apple-darwin/release/bundle/dmg/DropKick_0.1.0_universal.dmg`
 - **유니버설 앱**이라 Apple Silicon(M1 이후)과 인텔 맥 모두에서 돌아갑니다. 각 맥은 자기에게 맞는 실행 파일을 골라 쓰므로 속도 차이는 없고, 앱 크기만 두 배 정도입니다.
 
+## 버전 번호 규칙 (맥 · 아이패드 · 아이폰)
+
+0.9.0부터 맥과 아이패드·아이폰을 함께 내놓는다. 셋 다 0.9.0에서 시작하고, 그 뒤로는 버전 번호를 이렇게 올린다.
+
+| | 올리는 자리 | 예 |
+|---|---|---|
+| 맥 | 마지막 자리 | 0.9.0 → 0.9.1 → 0.9.2 … |
+| 아이패드·아이폰 | 가운데 자리 | 0.9.0 → 1.0.0 → 1.1.0 … |
+
+- 맥 버전: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`의 `version`.
+- 아이패드·아이폰 버전: `src-tauri/tauri.ios.conf.json`의 `version`(App Store에 보이는 버전)과 `bundle.iOS.bundleVersion`(빌드 번호). iOS로 빌드할 때 Tauri가 이 파일을 `tauri.conf.json` 위에 덮어 읽는다. Xcode 쪽 `src-tauri/gen/apple/project.yml`과 `dropkick_iOS/Info.plist`의 `CFBundleShortVersionString`·`CFBundleVersion`도 같은 값으로 맞춘다.
+- 빌드 번호는 App Store Connect에 올릴 때마다 1씩 올린다(같은 버전을 다시 올릴 때도). 새 버전을 시작하면 1로 돌려도 된다.
+- 맥과 iOS는 같은 코드에서 만든다. 맥만 바뀌어도 iOS 버전은 그대로 둔다.
+
 ## 받는 사람
 
 [github.com/gotgam100/DropKick](https://github.com/gotgam100/DropKick) 링크를 알려 주면 됩니다. "최신 버전 받기"에서 `.dmg`를 받습니다.
@@ -79,4 +93,4 @@ APPLE_SIGNING_IDENTITY="Developer ID Application: 이름 (팀ID)" ./scripts/rele
 - 처음 유니버설로 빌드하는 맥에서는 인텔용 Rust 대상을 한 번 추가합니다: `rustup target add x86_64-apple-darwin`
 - **최소 macOS 13 (Ventura)** 이상에서 설치됩니다.
 - 화면의 한글 줄바꿈을 PDF와 똑같이 맞추는 기능은 **Safari 17 이상**(macOS 14 이상, 또는 Safari를 업데이트한 macOS 13)에서 정확합니다. 그보다 오래된 경우에도 쓰기·저장·PDF는 정상이고, 화면의 페이지 경계만 PDF와 조금 어긋날 수 있습니다.
-- 버전을 올릴 때는 `src-tauri/tauri.conf.json`과 `package.json`의 `version`을 함께 바꿉니다.
+- 버전을 올릴 때는 `src-tauri/tauri.conf.json`, `package.json`, `src-tauri/Cargo.toml`의 `version`을 함께 바꿉니다. 아이패드·아이폰 버전은 위 "버전 번호 규칙"을 따릅니다.

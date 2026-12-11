@@ -35,7 +35,6 @@ export type TrashItem = {
 
 /** 휴지통 자동 비우기: 0이면 직접 비울 때까지 보관 */
 export type TrashAutoEmptyDays = 0 | 7 | 30;
-export const TRASH_AUTO_EMPTY_CHOICES: TrashAutoEmptyDays[] = [0, 7, 30];
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -100,11 +99,6 @@ export function makeRevisionTrashItem(meta: RevisionMeta, now: Date): TrashItem 
     texts: {},
     revisions: [meta],
   };
-}
-
-/** 수정고 하나를 담은 휴지통 항목인지 */
-export function isRevisionTrash(item: TrashItem): boolean {
-  return item.kind === "revision";
 }
 
 /** 휴지통 항목 안의 문서들 (폴더면 안의 문서 모두) */

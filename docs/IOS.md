@@ -238,6 +238,12 @@ cp target/aarch64-apple-ios-sim/debug/libdropkick_lib.a gen/apple/Externals/arm6
 - 하드웨어 키보드 단축키
 - 문서를 지운 뒤 저장(휴지통 단계)
 
+## 버전 (2026-12-11)
+
+첫 출시는 0.9.0(빌드 번호 1)이다. 앞으로 아이패드·아이폰은 가운데 자리(1.0.0, 1.1.0…), 맥은 마지막 자리(0.9.1, 0.9.2…)를 올린다. iOS 버전은 `src-tauri/tauri.ios.conf.json`에 맥과 따로 둔다. 자세한 것은 `docs/RELEASE.md`의 "버전 번호 규칙".
+
+iOS판은 App Store가 업데이트하므로 앱 안의 업데이트 확인(맥용)은 아이패드·아이폰에서 돌지 않는다(`useUpdater.ts`).
+
 ## 앱 아이콘
 
 아이패드·아이폰 아이콘(`src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset`)은 맥 아이콘 `design/app-icon-1024.png`에서 만든다. 맥 아이콘은 둥근 네모 바깥이 투명하고 여백이 있지만, iOS는 투명한 곳 없이 꽉 찬 네모를 받아 모서리를 스스로 둥글린다. 그래서 둥근 네모(1024 그림의 101~922 픽셀)만 잘라 투명한 모서리를 바탕색으로 채운 뒤 크기마다 줄여 넣었다. `npx tauri icon`은 다른 모양(Tauri 기본 아이콘)을 만들 수 있으니 쓰지 않는다.

@@ -15,6 +15,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { parseReleaseNotes, type ReleaseNotes } from "./releaseNotes";
 import type { UpdateProgress } from "./UpdateDialog";
+import { IS_TOUCH_DEVICE } from "../platform";
 
 /** 새 버전 알림 창(UpdateDialog)에 보여 줄 것 */
 export type UpdateOffer = { version: string; currentVersion: string; notes: ReleaseNotes };
@@ -79,7 +80,8 @@ export function useUpdater({ prepare, notify }: Options) {
   /** 새 버전 확인. quiet면 새 버전이 없을 때나 확인에 실패했을 때 아무것도 띄우지 않는다. */
   const checkForUpdate = useCallback(
     async (quiet: boolean) => {
-      if (!isTauri() || busyRef.current) return;
+      // 아이패드·아이폰은 App Store가 업데이트한다 (iOS판에는 업데이트 기능을 넣지 않음)
+      if (!isTauri() || IS_TOUCH_DEVICE || busyRef.current) return;
       busyRef.current = true;
       try {
         const update = await check();
@@ -113,7 +115,7 @@ export function useUpdater({ prepare, notify }: Options) {
 
   // 켜고 잠시 뒤 조용히 확인 (개발 중에는 하지 않는다)
   useEffect(() => {
-    if (!isTauri() || import.meta.env.DEV) return;
+    if (!isTauri() || IS_TOUCH_DEVICE || import.meta.env.DEV) return;
     const timer = setTimeout(() => checkForUpdate(true), STARTUP_DELAY);
     return () => clearTimeout(timer);
   }, [checkForUpdate]);

@@ -20,7 +20,6 @@ export function detectDevice(nav: NavLike): Device {
 }
 
 export const DEVICE: Device = typeof navigator === "undefined" ? "desktop" : detectDevice(navigator);
-export const IS_IPAD = DEVICE === "ipad";
 export const IS_IPHONE = DEVICE === "iphone";
 export const IS_TOUCH_DEVICE = DEVICE !== "desktop";
 

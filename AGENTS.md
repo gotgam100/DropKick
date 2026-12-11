@@ -132,7 +132,7 @@ npx tsc --noEmit      # 타입 검사
 
 ## 7. 배포 (요약, 자세한 것은 `docs/RELEASE.md`)
 
-1. `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`의 version을 함께 올린다.
+1. `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`의 version을 함께 올린다. **버전 규칙**: 0.9.0부터 맥과 아이패드·아이폰을 함께 낸다. 맥은 마지막 자리(0.9.1, 0.9.2…), 아이패드·아이폰은 가운데 자리(1.0.0, 1.1.0…)를 올린다. iOS 버전은 `src-tauri/tauri.ios.conf.json`(`version`, 빌드 번호 `bundle.iOS.bundleVersion`)과 `gen/apple`의 `project.yml`·`Info.plist`에 따로 둔다(`docs/RELEASE.md`).
 2. `release-notes/<버전>.md`에 바뀐 점을 쓴다 (앱 업데이트 알림에 그대로 보인다). 첫 줄은 `DropKick <버전> — 짧은 제목`, 그 아래 `- ` 항목. 항목 수는 정하지 않지만 **항목마다 업데이트 창에서 최대 두 줄(한글 약 50자)**까지, 핵심만 쉬운 말로.
 3. `APPLE_SIGNING_IDENTITY="Developer ID Application: …" ./scripts/release.sh`
    - 테스트 → 유니버설 빌드·서명 → 애플 공증(키체인 프로필 `dropkick-notary`) → 업데이트 파일 서명(`~/.tauri/dropkick-updater.key`, 암호는 키체인 `dropkick-updater-key`) → `gotgam100/DropKick`의 Release에 올리기
