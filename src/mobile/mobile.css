@@ -939,3 +939,14 @@ html.device-iphone .doc-diff {
 html.device-iphone .doc-diff-line[data-badge]::before {
   right: calc(100% + 8px);
 }
+
+/* 집중 모드 끝내기: 맥은 몇 초 뒤 숨고 마우스를 올리면 보이지만, 터치에는 마우스 올리기가 없어서 늘 보이게 둔다 */
+html.touch .focus-exit {
+  top: 44px;
+  right: 12px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  opacity: 1;
+  animation: none;
+}

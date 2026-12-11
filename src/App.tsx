@@ -1866,7 +1866,8 @@ function App() {
 
       {focusMode && (
         <button type="button" className="focus-exit" onClick={toggleFocus}>
-          집중 모드 끝내기 · Esc
+          {/* 아이패드는 Esc 키가 없을 수 있어서 늘 보이는 버튼으로만 끝낸다(mobile.css) */}
+          {IS_TOUCH_DEVICE ? "✕ 집중 모드 끝내기" : "집중 모드 끝내기 · Esc"}
         </button>
       )}
 
