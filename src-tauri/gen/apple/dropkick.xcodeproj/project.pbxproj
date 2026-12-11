@@ -11,6 +11,7 @@
 		3A7AFA6D7E2FB105521B0907 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1224605084A48D33F97DFAAF /* main.mm */; };
 		447909FE3484594BDF74CD5F /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7008F93B43F090EE1489DDA9 /* CoreGraphics.framework */; };
 		4F059802F358B23D4021E947 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D8E6A37355F13D0099B19B4A /* Assets.xcassets */; };
+		A1B2C3D4E5F60718293A4B5C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5061728394A5B6C /* PrivacyInfo.xcprivacy */; };
 		535EEA7196EA2670B2258EE8 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = EFA3E6730D7012E3414E5F5F /* LaunchScreen.storyboard */; };
 		7E1FA456D6A769A36FBFB83E /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 9D6AD4D861B701ED94E197B4 /* assets */; };
 		924FC068D4937BFF58367A3A /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C32795E713E97E810EB910D /* MetalKit.framework */; };
@@ -28,6 +29,7 @@
 		5370B9D0C80AF130F41521FF /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		56C4DC4A3200F51F9844D4AD /* DropKick.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DropKick.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5861B7882318D138590192CE /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		B1C2D3E4F5061728394A5B6C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		6660285EDCECC149C201CEC1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7008F93B43F090EE1489DDA9 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		7AE4959628680831A9015FDB /* dropkick_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = dropkick_iOS.entitlements; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 			children = (
 				7AE4959628680831A9015FDB /* dropkick_iOS.entitlements */,
 				6660285EDCECC149C201CEC1 /* Info.plist */,
+				B1C2D3E4F5061728394A5B6C /* PrivacyInfo.xcprivacy */,
 			);
 			path = dropkick_iOS;
 			sourceTree = "<group>";
@@ -208,6 +211,7 @@
 			files = (
 				4F059802F358B23D4021E947 /* Assets.xcassets in Resources */,
 				535EEA7196EA2670B2258EE8 /* LaunchScreen.storyboard in Resources */,
+				A1B2C3D4E5F60718293A4B5C /* PrivacyInfo.xcprivacy in Resources */,
 				7E1FA456D6A769A36FBFB83E /* assets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

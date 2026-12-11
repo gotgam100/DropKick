@@ -119,7 +119,7 @@ GitHub Pages를 켜면 아래 주소가 된다(저장소 `docs/` 폴더 = 사이
   - 근거: 회원 가입·분석 도구·광고·서버 전송 없음. 원고는 기기와 사용자 본인의 iCloud Drive에만 저장. iCloud Drive는 Apple 서비스라 "개발자가 수집"한 것으로 보지 않는다.
 - 개인정보 처리방침 URL: 위 2장.
 
-**개인정보 보호 매니페스트(PrivacyInfo.xcprivacy)**: Apple은 앱이 `UserDefaults`, 파일 시각 읽기 같은 일부 기능을 쓰면 그 이유를 이 파일에 적게 한다(빌드를 올릴 때 검사). 아이폰·아이패드 작업 세션에서 Xcode 프로젝트에 넣어야 한다.
+**개인정보 보호 매니페스트(PrivacyInfo.xcprivacy)**: Apple은 앱이 `UserDefaults`, 파일 시각 읽기 같은 일부 기능을 쓰면 그 이유를 이 파일에 적게 한다(빌드를 올릴 때 검사). `src-tauri/gen/apple/dropkick_iOS/PrivacyInfo.xcprivacy`에 넣었다: 추적 안 함, 수집 데이터 없음, 파일 시각 읽기(프로젝트 목록의 "마지막 수정" 시각, 이유 `C617.1` = 앱 보관함·iCloud 보관함 안의 파일). `UserDefaults`는 맥에서만 써서 적지 않았다. 새 기능이 이런 기능을 쓰게 되면 이 파일에 더한다.
 
 ---
 
@@ -144,7 +144,7 @@ GitHub Pages를 켜면 아래 주소가 된다(저장소 `docs/` 폴더 = 사이
 ## 8. 수출 규정(암호화)
 
 앱이 직접 암호화를 쓰지 않고, 인터넷은 Apple이 제공하는 것(iCloud)만 쓴다. → "표준 암호화 외의 암호화 사용 안 함".
-Info.plist에 `ITSAppUsesNonExemptEncryption` = `NO`를 넣으면 빌드를 올릴 때마다 묻지 않는다(아이폰·아이패드 작업 세션에서 넣는다).
+Info.plist에 `ITSAppUsesNonExemptEncryption` = `NO`를 넣어 두어서(`dropkick_iOS/Info.plist`, `project.yml`) 빌드를 올릴 때마다 묻지 않는다.
 
 ## 9. 스크린샷
 
@@ -184,8 +184,8 @@ The app is open source under the MIT license: https://github.com/gotgam100/DropK
 - [ ] 소규모 사업자 프로그램 신청(수수료 15%)
 - [ ] App Store Connect에서 새 앱 만들기: 플랫폼 iOS, 번들 ID `com.baekmac.dropkick`, 기본 언어 한국어, SKU 예: `dropkick-ios`
 - [ ] GitHub Pages 켜기(2장)와 네 페이지가 열리는지 확인
-- [ ] 앱 안 "이용약관 및 정책" 버튼(아이폰·아이패드)
-- [ ] PrivacyInfo.xcprivacy, `ITSAppUsesNonExemptEncryption`
+- [x] 앱 안 "이용약관 및 정책" 버튼(아이폰·아이패드)
+- [x] PrivacyInfo.xcprivacy, `ITSAppUsesNonExemptEncryption`
 - [ ] iCloud 보관함(컨테이너) 등록과 실기기에서 iCloud 저장·열기 확인
 - [ ] 앱 아이콘 1024×1024(투명 없음)
 - [ ] 스크린샷(9장)
@@ -197,5 +197,5 @@ The app is open source under the MIT license: https://github.com/gotgam100/DropK
 - **하단 명대사**: 한국영상자료원 전시 자료를 옮긴 것이라 유료 앱에서는 문제가 될 수 있어, 아이폰·아이패드판에서는 뺐다(맥판은 그대로).
 - **연락 이메일**: 웹페이지에는 Dayco와 같은 `yogotgam@gmail.com`을 넣었다. 다른 주소를 쓰려면 `docs/*.html`에서 바꾼다.
 - **README의 "계속 무료" 문구**: README "개발자의 말"에 "이 프로그램은 계속해서 무료일 것"이라고 되어 있다. 맥판은 무료로 두더라도, 아이폰·아이패드판이 유료라는 점을 README에 한 줄 적어 두면 오해가 없다.
-- **맥 앱과의 관계**: 맥판은 GitHub에서 무료로 받는다. 앱스토어 설명에는 다른 곳에서 무료로 받으라는 문구를 넣지 않는다(심사에서 문제될 수 있음). 지원 페이지에는 맥판 안내가 있다.
+- **맥 앱과의 관계**: 맥판은 GitHub에서 무료로 받는다. 앱스토어 설명과 지원 페이지에는 다른 곳에서 무료로 받으라는 문구를 넣지 않는다(심사에서 문제될 수 있음). 지원 페이지의 맥판 안내도 뺐다.
 - **세금**: 앱 판매 수익은 종합소득세 신고 대상이 될 수 있다. 사업자 등록이 필요한지는 세무서나 세무사에게 확인한다.
