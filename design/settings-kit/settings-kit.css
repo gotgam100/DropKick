@@ -1,0 +1,335 @@
+/*
+ * DropKick 설정 창 디자인 (맥 시스템 설정 모양) — 다른 프로그램용 독립 CSS
+ * 원본: DropKick src/panels/panels.css "설정: 맥 시스템 설정 모양", src/settings/settingsUi.tsx
+ *
+ * 쓰는 법: 이 파일 하나만 불러오면 된다. 색은 맨 위 --sk-* 변수만 바꾸면 된다.
+ * 다크 모드는 시스템을 따르고, <html data-theme="light|dark">로 고정할 수도 있다.
+ */
+
+/* ---------- 1. 색과 글꼴 ---------- */
+:root {
+  --sk-font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+  --sk-accent: #d4472b;              /* 강조색: 켠 스위치, 고른 메뉴, 고른 동그라미 */
+  --sk-accent-ink: #ffffff;          /* 강조색 위 글자 */
+  --sk-ink: #1d1d1f;                 /* 보통 글자 */
+  --sk-muted: #77746d;               /* 연한 글자, ⓘ */
+  --sk-window: #f6f5f2;              /* 창 바탕(오른쪽) */
+  --sk-sidebar: #efeeeb;             /* 왼쪽 메뉴 바탕 */
+  --sk-card: #ffffff;                /* 카드 */
+  --sk-line: #dcd9d2;                /* 줄 사이 선, 테두리 */
+  --sk-hover: rgba(0, 0, 0, 0.05);
+  --sk-focus: rgba(212, 71, 43, 0.18);
+  --sk-danger: #d63a2f;
+  --sk-switch-off: rgba(120, 120, 128, 0.32);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sk-accent: #ff7a5c;
+    --sk-accent-ink: #1f130f;        /* 다크에서는 주황 위 흰 글씨가 안 보여 어두운 글씨 */
+    --sk-ink: #e8e6e1;
+    --sk-muted: #95928c;
+    --sk-window: #222224;
+    --sk-sidebar: #28282a;
+    --sk-card: #262628;
+    --sk-line: #38383b;
+    --sk-hover: rgba(255, 255, 255, 0.06);
+    --sk-focus: rgba(255, 122, 92, 0.25);
+  }
+}
+:root[data-theme="dark"] {
+  --sk-accent: #ff7a5c;
+  --sk-accent-ink: #1f130f;
+  --sk-ink: #e8e6e1;
+  --sk-muted: #95928c;
+  --sk-window: #222224;
+  --sk-sidebar: #28282a;
+  --sk-card: #262628;
+  --sk-line: #38383b;
+  --sk-hover: rgba(255, 255, 255, 0.06);
+  --sk-focus: rgba(255, 122, 92, 0.25);
+}
+
+/* ---------- 2. 창: 왼쪽 메뉴 + 오른쪽 내용 ---------- */
+.settings-mac {
+  display: flex;
+  width: min(760px, 94vw);
+  height: min(640px, 86vh);
+  overflow: hidden;
+  border: 1px solid var(--sk-line);
+  border-radius: 12px;
+  background: var(--sk-window);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  color: var(--sk-ink);
+  font-family: var(--sk-font);
+  font-size: 13px;
+  word-break: keep-all;              /* 한글을 단어 중간에서 줄바꿈하지 않음 */
+  -webkit-font-smoothing: auto;      /* 라이트·다크 같은 굵기 */
+}
+.settings-mac *, .settings-mac-lite * { box-sizing: border-box; }
+
+.settings-nav {
+  flex: 0 0 186px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 10px;
+  border-right: 1px solid var(--sk-line);
+  background: var(--sk-sidebar);
+  user-select: none;
+}
+.settings-nav-title { margin: 0 8px 12px; font-size: 15px; }
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sk-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;                  /* 고른 줄도 같은 굵기 */
+  text-align: left;
+  cursor: default;
+}
+.settings-nav-item:hover { background: var(--sk-hover); }
+.settings-nav-item.active { background: var(--sk-accent); color: var(--sk-accent-ink); }
+.settings-nav-item .settings-icon { width: 22px; height: 22px; }
+
+.settings-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.settings-main-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px 10px;
+  user-select: none;
+}
+.settings-main-head h2 { margin: 0; font-size: 17px; }
+.settings-close {
+  width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 6px;
+  background: transparent; color: var(--sk-muted);
+  font-size: 18px; line-height: 1; cursor: default;
+}
+.settings-close:hover { background: var(--sk-hover); color: var(--sk-ink); }
+.settings-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 24px 28px; }
+.settings-section { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }
+
+/* 왼쪽 메뉴 없는 작은 대화상자에서 같은 카드만 쓸 때: 바깥에 .settings-mac-lite */
+.settings-mac-lite {
+  color: var(--sk-ink);
+  font-family: var(--sk-font);
+  font-size: 13px;
+  word-break: keep-all;
+  -webkit-font-smoothing: auto;
+}
+.dialog-groups { display: flex; flex-direction: column; gap: 14px; }
+
+/* ---------- 3. 묶음 제목 + 둥근 카드 + 줄 ---------- */
+.settings-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.settings-card { border-radius: 10px; background: var(--sk-card); }   /* 바깥 선 없음 */
+.settings-group-footer { display: flex; justify-content: flex-end; gap: 14px; margin-top: 6px; }
+
+.settings-row { position: relative; padding: 0 14px; }
+.settings-row + .settings-row::before {  /* 줄 사이 선만, 카드 폭 그대로 */
+  content: "";
+  position: absolute;
+  top: 0; left: 14px; right: 14px;
+  height: 1px;
+  background: var(--sk-line);
+}
+.settings-row-main { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.settings-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
+.settings-row-label { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; }
+.settings-row-sub { font-size: 11.5px; line-height: 1.4; color: var(--sk-muted); }
+.settings-row.danger .settings-row-label { color: var(--sk-danger); }
+.settings-row-control { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.settings-row-below { padding: 0 0 12px; }
+.settings-row.has-icon .settings-row-below { padding-left: 34px; }
+
+/* ---------- 4. 색 바탕 아이콘 ---------- */
+.settings-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px; height: 24px;
+  border-radius: 6px;
+  color: #fff;
+}
+.settings-icon.tone-blue { background: #3b82f6; }
+.settings-icon.tone-teal { background: #14a3a0; }
+.settings-icon.tone-orange { background: #e8673f; }
+.settings-icon.tone-purple { background: #8b5cf6; }
+.settings-icon.tone-green { background: #2fae5a; }
+.settings-icon.tone-red { background: #e5483d; }
+.settings-icon.tone-gray { background: #8e8e93; }
+
+/* ---------- 5. ⓘ 설명 (마우스를 올리면 뜸, 글은 data-tip) ---------- */
+.settings-info {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px; height: 14px;
+  border: 1px solid var(--sk-muted);
+  border-radius: 50%;
+  color: var(--sk-muted);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10px; font-style: italic; font-weight: 700; line-height: 1;
+  outline: none;
+  cursor: help;
+}
+.settings-info:hover, .settings-info:focus-visible { border-color: var(--sk-accent); color: var(--sk-accent); }
+.settings-info::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px); left: -10px;
+  z-index: 50;
+  width: max-content; max-width: 260px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--sk-ink); color: var(--sk-card);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  font-family: var(--sk-font);
+  font-size: 11.5px; font-style: normal; font-weight: 400; line-height: 1.5;
+  white-space: pre-line;             /* data-tip 안의 줄바꿈을 살림: 문장마다 한 줄 */
+  word-break: keep-all;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.settings-info:hover::after, .settings-info:focus-visible::after { opacity: 1; visibility: visible; }
+.settings-info.tip-left::after { left: auto; right: -6px; }   /* 오른쪽 끝의 ⓘ는 왼쪽으로 펼침 */
+
+/* ---------- 6. 스위치 (켜지면 강조색) ---------- */
+.settings-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 38px; height: 22px;
+  padding: 0; border: 0; border-radius: 11px;
+  background: var(--sk-switch-off);
+  cursor: default;
+  transition: background 0.18s ease;
+}
+.settings-switch.on { background: var(--sk-accent); }
+.settings-switch:disabled { opacity: 0.45; }
+.settings-switch:focus-visible { outline: 2px solid var(--sk-focus); outline-offset: 2px; }
+.settings-switch-knob {
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.18s ease;
+}
+.settings-switch.on .settings-switch-knob { transform: translateX(16px); }
+
+/* ---------- 7. 펼침 목록 (맥 팝업 버튼: 글자만 + ⌃⌄) ---------- */
+.settings-popup {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 220px; height: 26px;
+  padding: 0 20px 0 8px;
+  border: 0; border-radius: 6px;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1 4.5L4 1.5L7 4.5M1 7.5L4 10.5L7 7.5' fill='none' stroke='%238a8780' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 5px center;
+  color: var(--sk-ink);
+  font: inherit; font-size: 13px; font-weight: 500;
+  text-align: right; text-align-last: right;
+  cursor: default;
+}
+.settings-popup:hover { background-color: var(--sk-hover); }
+.settings-popup:focus-visible { outline: 2px solid var(--sk-focus); }
+
+/* ---------- 8. 버튼, 글 링크, 입력 칸 ---------- */
+.settings-btn {
+  height: 26px; padding: 0 12px;
+  border: 1px solid var(--sk-line); border-radius: 6px;
+  background: var(--sk-window); color: var(--sk-ink);
+  font: inherit; font-size: 12px; font-weight: 500;
+  cursor: default;
+}
+.settings-btn:hover:not(:disabled) { border-color: var(--sk-accent); }
+.settings-btn:disabled { color: var(--sk-muted); }
+.settings-btn.danger { border-color: #e5483d; color: var(--sk-danger); }
+.settings-btn.danger-solid { border-color: #e5483d; background: #e5483d; color: #fff; }
+.settings-link {
+  padding: 2px 4px; border: 0; background: transparent;
+  color: var(--sk-muted); font: inherit; font-size: 11.5px; cursor: default;
+}
+.settings-link:hover { color: var(--sk-accent); }
+.settings-input {
+  width: 250px; padding: 5px 8px;
+  border: 1px solid var(--sk-line); border-radius: 6px;
+  background: var(--sk-window); color: var(--sk-ink);
+  font: inherit; font-size: 12.5px; font-weight: 500;
+  outline: none; resize: none;
+  user-select: text;
+}
+.settings-input:focus { border-color: var(--sk-accent); }
+.settings-input::placeholder { color: var(--sk-muted); opacity: 0.7; }
+textarea.settings-input { display: block; line-height: 1.4; }
+/* 카드 줄 안 입력 칸: 이름 오른쪽을 꽉 채움 */
+.settings-row-main:has(.dialog-row-input) .settings-row-text { flex: 0 0 64px; }
+.settings-row-main:has(.dialog-row-input) .settings-row-control { flex: 1; min-width: 0; padding: 7px 0; }
+.settings-input.dialog-row-input { width: 100%; }
+
+/* ---------- 9. 여럿 중 하나 고르기 (카드 줄 + 왼쪽 동그라미) ---------- */
+.settings-choice {
+  display: block; width: 100%;
+  border: 0; background: none;
+  color: inherit; font: inherit; text-align: left;
+  cursor: default;
+}
+.settings-choice .settings-row-main { min-height: 38px; }
+.settings-radio {
+  flex-shrink: 0;
+  width: 16px; height: 16px;
+  border: 1.5px solid var(--sk-muted);
+  border-radius: 50%;
+}
+.settings-choice.on .settings-radio { border: 5px solid var(--sk-accent); }
+.settings-choice:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; border-radius: 10px; }
+
+/* ---------- 10. 화면 테마: 세 칸 미끄럼 스위치 ---------- */
+.settings-theme-slider {
+  position: relative;
+  display: flex; gap: 2px;
+  padding: 2px;
+  border-radius: 15px;
+  background: rgba(120, 120, 128, 0.25);
+}
+.settings-theme-knob {
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 26px; height: 26px;
+  border-radius: 13px;
+  background: var(--sk-accent);
+  transition: transform 0.2s ease;  /* 칸마다 28px씩: translateX(0 / 28px / 56px) */
+}
+.settings-theme-cell {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 13px;
+  background: transparent; cursor: default;
+}
+.settings-theme-cell:focus-visible { outline: 2px solid var(--sk-focus); }
+.settings-theme-dot { width: 18px; height: 18px; border-radius: 50%; }
+.settings-theme-dot.swatch-system { background: linear-gradient(90deg, #ffffff 50%, #7c7c82 50%); }
+.settings-theme-dot.swatch-light { background: #ffffff; }
+.settings-theme-dot.swatch-dark { background: #7c7c82; }
