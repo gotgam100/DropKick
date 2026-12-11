@@ -36,6 +36,40 @@ fn haptic_tap(app: AppHandle) {
     let _ = app;
 }
 
+/// 웹 주소나 다른 앱 주소(파일 앱 shareddocuments:// 등)를 연다.
+/// 아이폰·아이패드: tauri-plugin-opener는 화면 담당(main) 스레드가 아닌 곳에서 UIApplication을 불러
+/// Xcode가 "must be used from main thread only"를 띄운다. 그래서 iOS에서는 직접 main 스레드에서 연다.
+fn open_external_url(app: &AppHandle, url: String) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    {
+        app.run_on_main_thread(move || {
+            use objc2::MainThreadMarker;
+            use objc2_foundation::{NSDictionary, NSString, NSURL};
+            use objc2_ui_kit::UIApplication;
+            let Some(mtm) = MainThreadMarker::new() else { return };
+            let Some(nsurl) = NSURL::URLWithString(&NSString::from_str(&url)) else { return };
+            let application = UIApplication::sharedApplication(mtm);
+            // SAFETY: 옵션은 빈 사전이라 키·값 타입이 어긋날 일이 없다
+            unsafe { application.openURL_options_completionHandler(&nsurl, &NSDictionary::new(), None) };
+        })
+        .map_err(|e| format!("주소를 열 수 없습니다: {e}"))
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        app.opener().open_url(url, None::<&str>).map_err(|e| format!("주소를 열 수 없습니다: {e}"))
+    }
+}
+
+/// 화면에서 링크(이용약관, 개발자의 다른 앱 등)를 열 때
+#[tauri::command]
+fn open_external(app: AppHandle, url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("웹 주소만 열 수 있습니다.".into());
+    }
+    open_external_url(&app, url)
+}
+
 /// 화면이 시작할 때 아직 열지 않은 프로젝트 경로를 가져간다.
 #[tauri::command]
 fn take_pending_opens(state: tauri::State<PendingOpens>) -> Vec<String> {
@@ -292,7 +326,6 @@ fn reveal_in_finder(app: AppHandle, path: String) -> Result<(), String> {
     // 아이패드·아이폰: Finder 대신 파일 앱에서 프로젝트가 있는 폴더를 연다
     #[cfg(mobile)]
     {
-        use tauri_plugin_opener::OpenerExt;
         let folder = target.parent().unwrap_or(target).to_string_lossy().to_string();
         let encoded: String = folder
             .bytes()
@@ -301,9 +334,7 @@ fn reveal_in_finder(app: AppHandle, path: String) -> Result<(), String> {
                 _ => format!("%{b:02X}"),
             })
             .collect();
-        app
-            .opener()
-            .open_url(format!("shareddocuments://{encoded}"), None::<&str>)
+        open_external_url(&app, format!("shareddocuments://{encoded}"))
             .map_err(|e| format!("파일 앱을 열 수 없습니다: {e}"))
     }
     #[cfg(desktop)]
@@ -749,6 +780,7 @@ pub fn run() {
             prune_backups,
             open_in_finder,
             reveal_in_finder,
+            open_external,
             take_pending_opens,
             quit_app,
             set_recent_projects,

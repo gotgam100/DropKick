@@ -438,6 +438,11 @@ function App() {
   }, []);
   /** 아이패드 미니처럼 좁은 아이패드: 사이드바를 원고 옆에 붙이지 않고 버튼을 누를 때만 원고 위에 띄운다 */
   const floatingSidebar = floatingSidebarFor(DEVICE, windowWidth);
+  /** 아이폰 "종이" 보기 비율: 종이(8.5in = 816px)를 화면 폭에 맞춘 값. 원고 종이 보기와 수정고 미리보기(mobile.css)가 같이 쓴다 */
+  const phonePaperZoom = Math.min(1, (windowWidth - 16) / 816);
+  useEffect(() => {
+    if (IS_IPHONE) document.documentElement.style.setProperty("--phone-paper-zoom", String(phonePaperZoom));
+  }, [phonePaperZoom]);
   const [floatOpen, setFloatOpen] = useState(false);
   /** 아이폰: 아래 탭 "목록"이면 사이드바를 화면 가득, 아니면 원고·문서·3막 구조·통계 */
   const [phoneList, setPhoneList] = useState(false);
@@ -1478,7 +1483,7 @@ function App() {
   // 아이폰 "종이" 보기: 종이(8.5in = 816px)를 화면 폭에 맞춰 줄인다. "폰 맞춤"은 CSS(mobile.css)가 종이 폭을 화면에 맞춘다.
   const scriptZoomStyle = IS_IPHONE
     ? phoneView === "paper"
-      ? { zoom: Math.min(1, (windowWidth - 16) / 816) }
+      ? { zoom: phonePaperZoom }
       : undefined
     : scriptZoom !== 1
       ? { zoom: scriptZoom }

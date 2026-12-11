@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
-import { openUrl } from "@tauri-apps/plugin-opener";
 
 type Props = {
   onClose: () => void;
@@ -31,7 +30,8 @@ export function AboutDialog({ onClose, shake = false }: Props) {
   const openLink = async (url: string) => {
     try {
       if (isTauri()) {
-        await openUrl(url);
+        // iOS에서는 opener 플러그인이 main 스레드 밖에서 링크를 열어서, 앱의 open_external 명령(lib.rs)으로 연다
+        await invoke("open_external", { url });
       } else {
         window.open(url, "_blank", "noopener,noreferrer");
       }

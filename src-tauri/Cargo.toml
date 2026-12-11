@@ -45,6 +45,7 @@ trash = "5"
 objc2-foundation = { version = "0.3", features = ["NSUserDefaults", "NSString", "NSFileManager", "NSURL", "NSError"] }
 
 # 아이폰: 3막 구조 비트를 꾹 눌러 들어 올릴 때 짧은 진동(햅틱). 아이패드는 진동 장치가 없어 아무 일도 없다.
+# 아이폰·아이패드: 링크·파일 앱 열기(UIApplication, main 스레드에서. open_external_url)
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIFeedbackGenerator", "UIImpactFeedbackGenerator"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "UIApplication", "UIResponder", "UIFeedbackGenerator", "UIImpactFeedbackGenerator"] }

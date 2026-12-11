@@ -387,12 +387,12 @@ html.device-iphone .modal {
 
 /* ---------- 아이폰 원고 "폰 맞춤": 폰 폭에 맞춰 줄을 다시 바꾼다 (PDF와 줄바꿈이 다를 수 있다) ---------- */
 
-.app.phone-fit .desk {
+.app.phone-fit .desk:not(.revision-view .desk) {
   padding: 0;
   background: var(--paper);
 }
 
-.app.phone-fit .paper {
+.app.phone-fit .paper:not(.revision-view .paper) {
   width: auto;
   min-height: 100%;
   padding: 16px 16px 0 40px;
@@ -401,41 +401,41 @@ html.device-iphone .modal {
   zoom: 1 !important;
 }
 
-.app.phone-fit .paper .cm-line.sl-character {
+.app.phone-fit .paper:not(.revision-view .paper) .cm-line.sl-character {
   padding-left: 32%;
 }
 
-.app.phone-fit .paper .cm-line.sl-parenthetical {
+.app.phone-fit .paper:not(.revision-view .paper) .cm-line.sl-parenthetical {
   padding-left: 22%;
   padding-right: 14%;
 }
 
-.app.phone-fit .paper .cm-line.sl-dialogue {
+.app.phone-fit .paper:not(.revision-view .paper) .cm-line.sl-dialogue {
   padding-left: 12%;
   padding-right: 6%;
 }
 
-.app.phone-fit .paper .cm-scene-num-left {
+.app.phone-fit .paper:not(.revision-view .paper) .cm-scene-num-left {
   left: -34px;
   width: 30px;
 }
 
-.app.phone-fit .paper .cm-scene-num-right {
+.app.phone-fit .paper:not(.revision-view .paper) .cm-scene-num-right {
   display: none;
 }
 
 /* 쪽 경계는 점선 한 줄로 (종이 여백·틈을 그리지 않는다) */
-.app.phone-fit .paper .pb-bottom {
+.app.phone-fit .paper:not(.revision-view .paper) .pb-bottom {
   height: 0 !important;
   margin: 0;
 }
 
-.app.phone-fit .paper .pb-bottom::before,
-.app.phone-fit .paper .cm-page-end::before {
+.app.phone-fit .paper:not(.revision-view .paper) .pb-bottom::before,
+.app.phone-fit .paper:not(.revision-view .paper) .cm-page-end::before {
   display: none;
 }
 
-.app.phone-fit .paper .pb-gap {
+.app.phone-fit .paper:not(.revision-view .paper) .pb-gap {
   height: 0;
   margin: 14px -16px 0 -40px;
   border-top: 1px dashed var(--border);
@@ -443,20 +443,20 @@ html.device-iphone .modal {
   box-shadow: none;
 }
 
-.app.phone-fit .paper .pb-top {
+.app.phone-fit .paper:not(.revision-view .paper) .pb-top {
   height: 10px;
   margin: 0;
 }
 
-.app.phone-fit .paper .pb-row {
+.app.phone-fit .paper:not(.revision-view .paper) .pb-row {
   padding-left: 32%;
 }
 
-.app.phone-fit .paper .pb-number-bottom {
+.app.phone-fit .paper:not(.revision-view .paper) .pb-number-bottom {
   display: none;
 }
 
-.app.phone-fit .paper .cm-page-end {
+.app.phone-fit .paper:not(.revision-view .paper) .cm-page-end {
   height: 120px !important;
   margin: 0;
 }
@@ -711,7 +711,7 @@ html.touch textarea {
 
 /* 폰 맞춤: 현재 줄 요소 이름표는 종이 왼쪽 여백(-1.4in)이 없어서 화면 밖으로 나갔다.
    왼쪽 40px 칸 안에 작게 둔다. 씬헤딩 줄은 그 칸에 씬 번호가 있어서 이름표를 숨긴다. */
-.app.phone-fit .paper .cm-line.sl-current:not(.sl-act):not(.sl-chapter):not(.sl-synopsis)::before {
+.app.phone-fit .paper:not(.revision-view .paper) .cm-line.sl-current:not(.sl-act):not(.sl-chapter):not(.sl-synopsis)::before {
   left: -38px;
   width: 34px;
   font-size: 9px;
@@ -886,4 +886,56 @@ html.device-iphone .text-desk .character-info {
 /* 프로젝트 저장·열기 창: 빈 목록·불러오는 중은 흐리게 */
 .project-files-dialog .muted {
   color: var(--muted);
+}
+
+/* ---------- 아이폰 수정고: 원고는 늘 "종이(PDF와 같게)"처럼 화면 폭에 맞춰 줄이고, 머리줄은 한 줄로 ---------- */
+html.device-iphone .revision-header {
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+/* 수정고 이름은 위 제목 줄에 이미 있다 */
+html.device-iphone .revision-title {
+  display: none;
+}
+
+html.device-iphone .revision-actions {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+}
+
+html.device-iphone .revision-actions button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+html.device-iphone .revision-actions .revision-compare-toggle,
+html.device-iphone .revision-actions button.primary {
+  margin-left: 0;
+}
+
+html.device-iphone .revision-restore-long {
+  display: none;
+}
+
+html.device-iphone .compare-top {
+  padding: 8px 10px;
+}
+
+html.device-iphone .revision-view .desk {
+  padding: 8px 8px 60px;
+}
+
+html.device-iphone .revision-view .paper {
+  zoom: var(--phone-paper-zoom, 0.46) !important;
+}
+
+/* 설정 문서 비교: 왼쪽 "+ 추가"·"− 삭제" 이름표가 들어갈 자리를 글 왼쪽에 둔다 */
+html.device-iphone .doc-diff {
+  padding-left: 64px;
+}
+
+html.device-iphone .doc-diff-line[data-badge]::before {
+  right: calc(100% + 8px);
 }

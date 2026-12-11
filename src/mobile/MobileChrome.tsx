@@ -10,8 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { EditorView } from "@codemirror/view";
 import { formatAvailability } from "../editor/scriptView";
-import { isTauri } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { LINE_STYLES, STYLE_LABELS, type LineStyle } from "../editor/styles";
 import type { PhoneScriptView } from "../platform";
 import "./mobile.css";
@@ -30,7 +29,8 @@ export function openPolicies() {
     window.open(POLICY_URL, "_blank", "noopener,noreferrer");
     return;
   }
-  void openUrl(POLICY_URL).catch(() => window.open(POLICY_URL, "_blank", "noopener,noreferrer"));
+  // iOS에서는 opener 플러그인이 main 스레드 밖에서 링크를 열어서, 앱의 open_external 명령(lib.rs)으로 연다
+  void invoke("open_external", { url: POLICY_URL }).catch(() => window.open(POLICY_URL, "_blank", "noopener,noreferrer"));
 }
 
 type MenuItem = { id: string; label: string } | "divider";
@@ -207,6 +207,18 @@ const SHEET_ICONS = {
       <path d="M8 4v5h7V4M8 20v-6h8v6" />
     </>
   ),
+  saveAs: (
+    <>
+      <path d="M5 4h11l3 3v5M5 4v15a1 1 0 0 0 1 1h6" />
+      <path d="M8 4v5h7V4M17 15v6M14 18h6" />
+    </>
+  ),
+  about: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5M12 7.8v.2" />
+    </>
+  ),
   policies: (
     <>
       <path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z" />
@@ -355,8 +367,10 @@ export function PhoneMoreSheet({
           <button type="button" onClick={pick(() => runMenuCommand("new_project"))}><SheetIcon>{SHEET_ICONS.newProject}</SheetIcon>새 프로젝트</button>
           <button type="button" onClick={pick(() => runMenuCommand("open"))}><SheetIcon>{SHEET_ICONS.open}</SheetIcon>프로젝트 열기</button>
           <button type="button" onClick={pick(() => runMenuCommand("save"))}><SheetIcon>{SHEET_ICONS.save}</SheetIcon>저장</button>
+          <button type="button" onClick={pick(() => runMenuCommand("save_as"))}><SheetIcon>{SHEET_ICONS.saveAs}</SheetIcon>다른 이름으로 저장</button>
         </div>
         <div className="phone-sheet-group">
+          <button type="button" onClick={pick(() => runMenuCommand("about_dropkick"))}><SheetIcon>{SHEET_ICONS.about}</SheetIcon>DropKick 정보</button>
           <button type="button" onClick={pick(openPolicies)}><SheetIcon>{SHEET_ICONS.policies}</SheetIcon>이용약관 및 정책</button>
         </div>
       </div>

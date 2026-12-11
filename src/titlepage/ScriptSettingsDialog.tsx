@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { IS_TOUCH_DEVICE } from "../platform";
 import { loadSettings } from "../settings/settings";
 import type { SceneNumberSide } from "../fountain/fountain";
 import { MAX_SCENE_START, sceneNumberSideOf, sceneStartOf, type ScriptSettings } from "../project/scriptSettings";
@@ -48,14 +49,20 @@ export function ScriptSettingsDialog({ scriptName, titlePage, settings, onSave, 
   const [printSynopsis, setPrintSynopsis] = useState(settings?.printSynopsis === true);
   const firstRef = useRef<HTMLInputElement>(null);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // 처음 열 때 한 번만 제목 칸에 커서를 둔다. 아이폰·아이패드는 키보드가 저절로 올라오지 않게 두지 않는다.
+  // (예전에는 onClose가 바뀔 때마다 = 앱이 다시 그려질 때마다 제목 칸을 다시 잡아서,
+  //  아이폰에서 키보드가 올라오며 화면이 다시 그려지면 또 잡는 일이 되풀이되어 앱이 멈췄다)
   useEffect(() => {
-    firstRef.current?.focus();
+    if (!IS_TOUCH_DEVICE) firstRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   const toggle = (key: CoverField) =>
     setOff((set) => {

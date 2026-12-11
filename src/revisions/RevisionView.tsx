@@ -448,7 +448,7 @@ export function RevisionView({ meta, revisions, load, current, onRestore, onExpo
             <span aria-hidden="true">⇄</span> 비교
           </button>
           <button type="button" className="primary" onClick={onRestore} disabled={!content}>
-            이 고로 되돌리기
+            <span className="revision-restore-long">이 고로 </span>되돌리기
           </button>
           <button
             type="button"
