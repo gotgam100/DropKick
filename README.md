@@ -150,6 +150,17 @@ DropKick은 **MIT 라이선스**로 배포됩니다. 아래 오픈소스와 글�
 
 ---
 
+## 🧩 개발자의 다른 앱
+
+<table>
+  <tr>
+    <td><a href="https://github.com/gotgam100/CaptureDrive"><img src="docs/capturedrive-icon.png" width="72" height="72" alt="CaptureDrive" /></a></td>
+    <td><b><a href="https://github.com/gotgam100/CaptureDrive">CaptureDrive (캡쳐드라이브)</a></b><br>모든 외장하드를 연결 없이 한번에 확인하세요<br><sub>macOS 13+ · 무료 · 오픈소스</sub></td>
+  </tr>
+</table>
+
+---
+
 ## 💬 문의 및 피드백
 
 사용 중 버그를 발견하셨거나 기능 개선에 관한 제안이 있으시다면 아래 두 곳 중 편한 곳에 남겨 주세요.
